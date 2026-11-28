@@ -1,6 +1,6 @@
 # ADR 0004: Decision engine as a pure, versioned function
 
-- Status: Proposed (awaiting owner sign-off)
+- Status: Accepted (owner sign-off 2026-11-28)
 - Date: 2026-11-28
 
 ## Context

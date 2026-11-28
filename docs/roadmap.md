@@ -7,7 +7,7 @@ Deadline: **Tue 1 Dec 2026, 12:00 noon (PH)**. See [challenge-brief.md](challeng
 | # | Change | Covers | Status |
 |---|---|---|---|
 | 1 | `foundation-auth-and-seed` | Schema, seed data, sign-in, deny-by-default roles, problem+json errors (Req 1.1, 1.2) | Merged (PR #1), archived |
-| 2 | `application-capture-and-decisioning` | Application capture, simulated bureau and AML with failure toggles, knockouts, scorecard, bands, reason codes, immutable decision records with replay, activity history, ADR 0004 (Req 2, 3, 5.4, 6.1, 6.2) | Planned and verified; not applied yet |
+| 2 | `application-capture-and-decisioning` | Application capture, simulated bureau and AML with failure toggles, knockouts, scorecard, bands, reason codes, immutable decision records with replay, activity history, ADR 0004 (Req 2, 3, 5.4, 6.1, 6.2) | Applied; in review |
 | 3 | Referral review and approval | Request info, simulated upload, officer recommendation with override reason codes, approver decision within authority, maker-checker (Req 4) | Not started |
 | 4 | Booking | Simulated core banking, repayment schedule that reconciles, offer and e-signature, booking maker-checker, idempotent booking and disbursement, core timeout and retry (Req 5, 6) | Not started |
 | 5 | Backoffice UI | Next.js staff app for F1, F2 and the failure case; responsive; "SIMULATED" labels | Not started |
@@ -17,7 +17,7 @@ Deadline: **Tue 1 Dec 2026, 12:00 noon (PH)**. See [challenge-brief.md](challeng
 
 ## Open items for the owner
 - [ ] **Dev environment:** pending; the challenge organisers will send it. None of the four source documents describes it.
-- [x] **ADR sign-off:** [ADR 0002](adr/0002-money-and-rounding.md) and [ADR 0003](adr/0003-auth-deny-by-default.md) accepted 2026-11-28. ADR 0004 comes with change 2 and needs sign-off then.
+- [x] **ADR sign-off:** [ADR 0002](adr/0002-money-and-rounding.md) and [ADR 0003](adr/0003-auth-deny-by-default.md) accepted 2026-11-28. ADR 0004 accepted 2026-11-28.
 - [ ] **Reviewer access:** the GitHub repo is private. Before the deadline, make it public or add the WhiteBank and AI'm Ready reviewers.
 - [ ] **Manual test:** run the manual test step for each change before its PR is merged.
 
