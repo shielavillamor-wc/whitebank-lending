@@ -5,6 +5,10 @@ export interface Env {
   API_PORT: number;
   CORS_ORIGINS: string[];
   LOGIN_RATE_LIMIT: number;
+  /** Deadline for each simulated provider call before it counts as TIMEOUT (design D5). */
+  PROVIDER_TIMEOUT_MS: number;
+  /** Demo-only simulator failure toggles; 'false' turns GET/PUT /simulators off (404). */
+  SIMULATOR_CONTROLS_ENABLED: boolean;
 }
 
 /** Validates process env at startup. JWT_SECRET has no default on purpose (design D3). */
@@ -20,6 +24,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (!Number.isInteger(port) || port <= 0) errors.push('API_PORT must be a positive integer');
   const loginLimit = Number(str('LOGIN_RATE_LIMIT') || '10');
   if (!Number.isInteger(loginLimit) || loginLimit <= 0) errors.push('LOGIN_RATE_LIMIT must be a positive integer');
+  const providerTimeout = Number(str('PROVIDER_TIMEOUT_MS') || '2000');
+  if (!Number.isInteger(providerTimeout) || providerTimeout <= 0) errors.push('PROVIDER_TIMEOUT_MS must be a positive integer');
+  const controls = (str('SIMULATOR_CONTROLS_ENABLED') || 'true').toLowerCase();
+  if (controls !== 'true' && controls !== 'false') errors.push('SIMULATOR_CONTROLS_ENABLED must be true or false');
   if (errors.length) throw new Error(`Invalid environment: ${errors.join('; ')}`);
   return {
     DATABASE_URL,
@@ -28,5 +36,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     API_PORT: port,
     CORS_ORIGINS: (str('CORS_ORIGIN') || 'http://localhost:3000').split(',').map((o) => o.trim()).filter(Boolean),
     LOGIN_RATE_LIMIT: loginLimit,
+    PROVIDER_TIMEOUT_MS: providerTimeout,
+    SIMULATOR_CONTROLS_ENABLED: controls === 'true',
   };
 }
