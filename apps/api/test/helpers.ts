@@ -1,14 +1,22 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { SEED_APPLICANTS } from '../src/database/seed-data';
 
 /**
  * Clears applications, decisions and history between e2e files. TRUNCATE is not a row event,
  * so the append-only triggers allow it (design D7); the reference sequence restarts too.
  */
 export async function resetApplications(ds: DataSource): Promise<void> {
-  await ds.query('TRUNCATE decision_record, case_activity, loan_application');
+  await ds.query('TRUNCATE approval_decision, recommendation, info_request, decision_record, case_activity, loan_application');
   await ds.query('ALTER SEQUENCE application_reference_seq RESTART WITH 1001');
+  // Review steps change applicant incomes (statement analysis); restore the seeded values.
+  for (const a of SEED_APPLICANTS) {
+    await ds.query(
+      'UPDATE applicant SET verified_income_centavos = $1, obligations_centavos = $2 WHERE full_name = $3 AND date_of_birth = $4',
+      [a.verifiedIncomeCentavos?.toString() ?? null, a.obligationsCentavos.toString(), a.fullName, a.dateOfBirth],
+    );
+  }
 }
 
 export const DEMO_PASSWORD = 'whitebank-demo';

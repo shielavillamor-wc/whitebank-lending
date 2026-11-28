@@ -96,10 +96,16 @@ function bodyErrorDetail(e: ClientHttpError): string {
 }
 
 export function flattenValidationErrors(errors: ValidationError[], parent = ''): FieldError[] {
-  return errors.flatMap((e) => {
+  const all = errors.flatMap((e): FieldError[] => {
     const field = parent ? `${parent}.${e.property}` : e.property;
     const own = Object.values(e.constraints ?? {}).map((message) => ({ field, message }));
     return [...own, ...flattenValidationErrors(e.children ?? [], field)];
+  });
+  // Several validators can share one readable message; report each field-message pair once.
+  const seen = new Set<string>();
+  return all.filter((f) => {
+    const key = `${f.field}\u0000${f.message}`;
+    return seen.has(key) ? false : (seen.add(key), true);
   });
 }
 

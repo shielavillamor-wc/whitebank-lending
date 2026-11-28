@@ -68,6 +68,12 @@ All routes deny by default ([ADR 0003](docs/adr/0003-auth-deny-by-default.md)). 
 | `GET /decision-records/:id/replay` | ✓ | ✓ | ✗ | ✗ | ✓ | |
 | `GET /reason-codes` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `GET /simulators`, `PUT /simulators/:service` (demo only) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `POST /applications/:id/info-requests` | ✓ | ✗ | ✗ | ✗ | ✗ | |
+| `POST /applications/:id/info-requests/:requestId/simulated-upload` (demo only) | ✓ | ✗ | ✗ | ✗ | ✗ | |
+| `POST /applications/:id/recommendation` | ✓ | ✗ | ✗ | ✗ | ✗ | |
+| `POST /applications/:id/approval-decision` | ✗ | ✓ | ✗ | ✗ | ✗ | |
+| `GET /applications/:id/review` | ✓ | ✓ | ✗ | ✗ | ✓ | |
+| `GET /review-codes` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 
 Money is sent as integer-centavo strings (`"15000000"` = ₱150,000.00), and rates as decimal strings ([ADR 0002](docs/adr/0002-money-and-rounding.md)).
 
@@ -134,11 +140,77 @@ curl -s $API/decision-records/$RECORD/replay -H "Authorization: Bearer $COMPLIAN
 # → {"matches": true}
 ```
 
-Each applicant can have only one open application per product, so a second run returns 409. To start over, clear the applications (the history tables are append-only but allow `TRUNCATE`):
+## Referral review and approval
+
+A referred application (status `REFERRED`) is worked by a loan officer and decided by an approver. Every rule below is enforced in the API.
+
+| From | Action | To | Who |
+|---|---|---|---|
+| `REFERRED` | Request information (`POST /applications/:id/info-requests`) | `INFO_REQUESTED` | Loan officer |
+| `INFO_REQUESTED` | Simulated borrower upload and statement analysis (demo only) | `REFERRED` | Loan officer |
+| `REFERRED` | Recommend: approve, counter-offer or decline (`POST /applications/:id/recommendation`) | `PENDING_APPROVAL` | Loan officer |
+| `PENDING_APPROVAL` | Approve, decline or return (`POST /applications/:id/approval-decision`) | `APPROVED`, `DECLINED` or `REFERRED` | Approver |
+
+- **Overrides** are measured against the requested terms. A counter-offer or tenor change needs an override reason (O01–O06). A decline, or an amount change of ₱50,000 or more, is **above threshold**.
+- **Second approval:** approving an above-threshold override requires `overrideAcknowledged: true`.
+- **Maker-checker:** the approver must be a different user from the officer who recommended.
+- **Authority:** the amount must be within the approver's limit and the automated grade among their approvable grades. Rina Aquino: ₱1,000,000.00, grades A–C. Otherwise the API returns 403.
+- **Pricing:** recommendations are priced at the automated decision's grade. A referral that was never scored (for example during a bureau outage) has no grade, so it can only be recommended for decline.
+- **Concurrency:** each action locks the application, so two decisions can't both succeed and an approval always takes the latest recommendation.
+
+`GET /review-codes` lists the codes:
+
+| Kind | Codes |
+|---|---|
+| Information items | `BANK_STATEMENTS_3M` Bank statements, last 3 months · `CERTIFICATE_OF_EMPLOYMENT` Certificate of employment · `INCOME_TAX_RETURN` Latest income tax return |
+| Override reasons | O01 Verified income supports a higher amount · O02 Strong deposit relationship with the bank · O03 Additional documents reduce risk · O04 Collateral or guarantor offered · O05 Policy exception approved by credit policy · O06 Risk higher than score suggests |
+| Decline reasons (officer and approver) | D01 Insufficient verified income · D02 Debt-to-income above policy · D03 Unable to verify information |
+
+### Walkthrough: F2 referral to approval
+
+Continue in the same shell after the walkthrough above, so `API`, `login` and `OFFICER` are still set and Joel Reyes' F2 application is `REFERRED`.
+
+```bash
+RINA=$(login rina.aquino)
+post() { curl -s "$API$1" -H "Authorization: Bearer $2" -H 'content-type: application/json' -d "$3"; }
+F2=$(curl -s "$API/applications?status=REFERRED" -H "Authorization: Bearer $OFFICER" | jq -r '.[] | select(.applicant.fullName == "Joel Reyes") | .id')
+
+# 1. Paolo asks Joel for 3 months of bank statements (due date = today + 3 days)
+post /applications/$F2/info-requests "$OFFICER" '{"items":["BANK_STATEMENTS_3M"],"dueInDays":3}' | jq -c '{status, dueDate, applicationStatus}'
+# → {"status":"OPEN","dueDate":"2026-12-01","applicationStatus":"INFO_REQUESTED"}
+
+# 2. SIMULATED: Joel uploads them; the statement analysis verifies ₱54,800 a month
+REQ=$(curl -s $API/applications/$F2/review -H "Authorization: Bearer $OFFICER" | jq -r '.infoRequests[-1].id')
+post /applications/$F2/info-requests/$REQ/simulated-upload "$OFFICER" '{}' | jq -c '{status, salary: .analysis.averageSalaryCreditCentavos, applicationStatus}'
+# → {"status":"FULFILLED","salary":"5480000","applicationStatus":"REFERRED"}
+
+# 3. Paolo counter-offers ₱120,000 over 36 months (override reason O06)
+post /applications/$F2/recommendation "$OFFICER" '{"action":"COUNTER_OFFER","amountCentavos":"12000000","tenorMonths":36,"overrideReason":"O06","rationale":"Thin file; a lower amount keeps repayments affordable."}' \
+  | jq -c '{interestCentavos, totalRepayableCentavos, dtiAfterLoan, overrideLevel, applicationStatus}'
+# → {"interestCentavos":"6912000","totalRepayableCentavos":"18912000","dtiAfterLoan":"0.2054","overrideLevel":"ABOVE","applicationStatus":"PENDING_APPROVAL"}
+
+# 4. Paolo cannot approve (wrong role); Rina must confirm the second approval
+post /applications/$F2/approval-decision "$OFFICER" '{"action":"APPROVE"}' | jq -c '{status, detail}'
+# → {"status":403,"detail":"Your role (LOAN_OFFICER) is not permitted to perform this action."}
+post /applications/$F2/approval-decision "$RINA" '{"action":"APPROVE"}' | jq -c '{status, field: .errors[0].field}'
+# → {"status":400,"field":"overrideAcknowledged"}
+
+# 5. Rina approves as the second approver
+post /applications/$F2/approval-decision "$RINA" '{"action":"APPROVE","overrideAcknowledged":true}' | jq -c '{applicationStatus, secondApprovalOfOverride, approvedTerms}'
+# → {"applicationStatus":"APPROVED","secondApprovalOfOverride":true,"approvedTerms":{"amountCentavos":"12000000","tenorMonths":36,"monthlyRatePct":"1.6","interestCentavos":"6912000","totalRepayableCentavos":"18912000"}}
+
+# History
+curl -s $API/applications/$F2/activity -H "Authorization: Bearer $OFFICER" | jq -c '.[] | {action, actor: .actor.displayName, fromStatus, toStatus}'
+```
+
+### Starting over
+
+Each applicant can have only one open application per product, so a second run returns 409. To start over, clear the applications (the history tables are append-only but allow `TRUNCATE`), then re-run the seed to restore applicant incomes changed by the statement analysis:
 
 ```bash
 psql postgres://whitebank:whitebank@localhost:5432/whitebank_lending \
-  -c "TRUNCATE decision_record, case_activity, loan_application; ALTER SEQUENCE application_reference_seq RESTART WITH 1001"
+  -c "TRUNCATE approval_decision, recommendation, info_request, decision_record, case_activity, loan_application; ALTER SEQUENCE application_reference_seq RESTART WITH 1001"
+pnpm --filter @whitebank/api seed
 ```
 
 ## Environment

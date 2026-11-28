@@ -22,31 +22,38 @@ export const SEED_STAFF: Array<{
 export const SEED_APPLICANTS: Array<{
   fullName: string; dateOfBirth: string; employer: string; governmentId: string;
   declaredIncomeCentavos: bigint; verifiedIncomeCentavos: bigint | null; obligationsCentavos: bigint;
+  /** Synthetic bank-statement salary for the SIMULATED statement analysis. */
+  statementIncomeCentavos: bigint | null;
   customerSince: string | null; bureauFile: BureauFile; sanctionsFlag: boolean; existingDefault: boolean;
 }> = [
   { // F1: auto-approve
     fullName: 'Maria Santos', dateOfBirth: '1995-03-14', employer: 'Lumen Health Systems', governmentId: 'PSN-4821-7730-1552',
     declaredIncomeCentavos: 7_800_000n, verifiedIncomeCentavos: 7_800_000n, obligationsCentavos: 1_200_000n,
+    statementIncomeCentavos: 7_800_000n,
     customerSince: '2020-06-01', bureauFile: 'FULL', sanctionsFlag: false, existingDefault: false,
   },
   { // F2: thin file referral
     fullName: 'Joel Reyes', dateOfBirth: '1999-07-22', employer: 'Brightline BPO Services', governmentId: 'PSN-6604-2198-3307',
     declaredIncomeCentavos: 5_600_000n, verifiedIncomeCentavos: null, obligationsCentavos: 600_000n,
+    statementIncomeCentavos: 5_480_000n,
     customerSince: null, bureauFile: 'THIN', sanctionsFlag: false, existingDefault: false,
   },
   { // F6: sanctions knockout
     fullName: 'Ramon Cruz', dateOfBirth: '1974-05-09', employer: 'Harborline Trading Co.', governmentId: 'PSN-1187-5543-9021',
     declaredIncomeCentavos: 9_000_000n, verifiedIncomeCentavos: 9_000_000n, obligationsCentavos: 1_000_000n,
+    statementIncomeCentavos: 9_000_000n,
     customerSince: null, bureauFile: 'FULL', sanctionsFlag: true, existingDefault: false,
   },
   { // DTI above cap referral
     fullName: 'Nico Villareal', dateOfBirth: '1990-09-03', employer: 'Pacific Grid Solutions', governmentId: 'PSN-3359-8801-4476',
     declaredIncomeCentavos: 7_000_000n, verifiedIncomeCentavos: 7_000_000n, obligationsCentavos: 1_850_000n,
+    statementIncomeCentavos: 7_000_000n,
     customerSince: '2021-02-15', bureauFile: 'FULL', sanctionsFlag: false, existingDefault: false,
   },
   { // F3: declared vs verified income mismatch
     fullName: 'Liza Navarro', dateOfBirth: '1992-04-18', employer: 'Meridian Logistics Inc.', governmentId: 'PSN-7742-0315-6688',
     declaredIncomeCentavos: 8_500_000n, verifiedIncomeCentavos: 6_400_000n, obligationsCentavos: 900_000n,
+    statementIncomeCentavos: 6_400_000n,
     customerSince: '2022-01-10', bureauFile: 'FULL', sanctionsFlag: false, existingDefault: false,
   },
 ];

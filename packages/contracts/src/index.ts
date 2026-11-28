@@ -7,3 +7,4 @@
 export * from './errors';
 export * from './credit-bureau';
 export * from './aml-screening';
+export * from './statement-analysis';

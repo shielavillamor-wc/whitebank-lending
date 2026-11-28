@@ -90,7 +90,10 @@ export function activityView(e: CaseActivity, actorName: string | undefined) {
   return {
     id: e.id,
     action: e.action,
-    actor: e.actorId === null ? { id: null, displayName: 'SYSTEM' } : { id: e.actorId, displayName: actorName ?? 'Unknown user' },
+    actor:
+      e.actorId !== null
+        ? { id: e.actorId, displayName: actorName ?? 'Unknown user' }
+        : { id: null, displayName: e.actorRole === 'BORROWER' ? 'Borrower (SIMULATED)' : 'SYSTEM' },
     actorRole: e.actorRole,
     fromStatus: e.fromStatus,
     toStatus: e.toStatus,

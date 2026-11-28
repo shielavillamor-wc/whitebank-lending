@@ -58,4 +58,12 @@ describe('ProblemDetailsFilter', () => {
     const parent = Object.assign(new ValidationError(), { property: 'address', children: [child] });
     expect(flattenValidationErrors([parent])).toEqual([{ field: 'address.city', message: 'city must be a string' }]);
   });
+
+  it('reports a repeated field message once', () => {
+    const e = Object.assign(new ValidationError(), { property: 'rationale', constraints: { isString: 'Write more.', minLength: 'Write more.', maxLength: 'Too long.' } });
+    expect(flattenValidationErrors([e])).toEqual([
+      { field: 'rationale', message: 'Write more.' },
+      { field: 'rationale', message: 'Too long.' },
+    ]);
+  });
 });

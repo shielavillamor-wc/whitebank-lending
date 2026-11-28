@@ -11,6 +11,7 @@ import { dataSourceOptions } from './database/data-source';
 import { Applicant, LoanProduct } from './database/entities';
 import { HealthController } from './health/health.controller';
 import { ProductsController } from './products/products.controller';
+import { ReviewModule } from './review/review.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { ProductsController } from './products/products.controller';
     AuthModule,
     ClockModule,
     ApplicationsModule,
+    ReviewModule,
   ],
   controllers: [HealthController, ProductsController, ApplicantsController],
 })

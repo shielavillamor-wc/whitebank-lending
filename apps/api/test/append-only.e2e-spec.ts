@@ -8,6 +8,8 @@ describe('append-only history and decisions (e2e)', () => {
   let ds: DataSource;
   let activityId: string;
   let decisionId: string;
+  let recommendationId: string;
+  let approvalId: string;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -30,6 +32,17 @@ describe('append-only history and decisions (e2e)', () => {
        VALUES ($1, 'DECLINE', '{}', 'v4', 'PL-Score 3.2', '{}', '[]', '[]', '{R09}') RETURNING id`,
       [applicationId],
     );
+    const [{ id: approverId }] = await ds.query(`SELECT id FROM staff_user WHERE username = 'rina.aquino'`);
+    [{ id: recommendationId }] = await ds.query(
+      `INSERT INTO recommendation (application_id, officer_id, action, override, override_level, decline_reason, rationale)
+       VALUES ($1, $2, 'DECLINE', true, 'ABOVE', 'D01', 'Income could not be verified.') RETURNING id`,
+      [applicationId, staffId],
+    );
+    [{ id: approvalId }] = await ds.query(
+      `INSERT INTO approval_decision (application_id, recommendation_id, approver_id, action, decline_reason)
+       VALUES ($1, $2, $3, 'DECLINE', 'D01') RETURNING id`,
+      [applicationId, recommendationId, approverId],
+    );
   });
   afterAll(async () => {
     await resetApplications(ds);
@@ -48,5 +61,14 @@ describe('append-only history and decisions (e2e)', () => {
     await expect(ds.query(`DELETE FROM decision_record WHERE id = $1`, [decisionId])).rejects.toThrow(/append-only/);
     const [row] = await ds.query(`SELECT outcome FROM decision_record WHERE id = $1`, [decisionId]);
     expect(row.outcome).toBe('DECLINE');
+  });
+
+  it('rejects UPDATE and DELETE on recommendation and approval_decision (scenario "Approver decisions cannot be altered")', async () => {
+    await expect(ds.query(`UPDATE recommendation SET rationale = 'Changed afterwards' WHERE id = $1`, [recommendationId])).rejects.toThrow(/append-only/);
+    await expect(ds.query(`DELETE FROM recommendation WHERE id = $1`, [recommendationId])).rejects.toThrow(/append-only/);
+    await expect(ds.query(`UPDATE approval_decision SET action = 'RETURN', note = 'x' WHERE id = $1`, [approvalId])).rejects.toThrow(/append-only/);
+    await expect(ds.query(`DELETE FROM approval_decision WHERE id = $1`, [approvalId])).rejects.toThrow(/append-only/);
+    const [row] = await ds.query(`SELECT action FROM approval_decision WHERE id = $1`, [approvalId]);
+    expect(row.action).toBe('DECLINE');
   });
 });
