@@ -34,7 +34,7 @@
 ## 7. Documentation and integration
 
 - [x] 7.1 Document seeded accounts, demo password, env vars and the role/endpoint matrix in `README.md`, linking ADR 0002 and ADR 0003. Verify the README commands run as written against a fresh database
-- [ ] 7.2 Update CI to set `JWT_SECRET`/`TEST_DATABASE_URL` and run e2e tests against the Postgres service. Verify the GitHub Actions run passes on the change branch
+- [x] 7.2 Update CI to set `JWT_SECRET`/`TEST_DATABASE_URL` and run e2e tests against the Postgres service. Verify the GitHub Actions run passes on the change branch
 
 ## Workflow follow-up
 
