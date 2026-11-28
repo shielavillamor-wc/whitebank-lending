@@ -127,6 +127,14 @@ describe('decide: bands and triggers', () => {
     expect(over.reasonCodes).toContain('R02');
   });
 
+  it('refers a zero verified income with R03 and records no ratio (scenario "Zero verified income")', () => {
+    const r = decide(input({ applicant: { ...APPLICANTS.maria, verifiedIncomeCentavos: 0n } }), v4);
+    expect(r.reasonCodes).toEqual(expect.arrayContaining(['R02', 'R03']));
+    expect(r.metrics).toEqual({ dtiExisting: null, dtiAfterLoan: null, incomeMismatch: null });
+    expect(rule(r, 'income-mismatch')).toEqual({ rule: 'income-mismatch', result: 'WARN', value: 'No verified income' });
+    expect(JSON.stringify(r.ruleResults)).not.toContain('Infinity');
+  });
+
   it('is deterministic', () => {
     expect(decide(SEEDED_CASES.f2, v4)).toEqual(decide(SEEDED_CASES.f2, v4));
   });

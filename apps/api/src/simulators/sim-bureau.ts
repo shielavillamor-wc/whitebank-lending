@@ -3,7 +3,7 @@ import { BureauReport, BureauRequest, CreditBureauPort, ProviderUnavailableError
 import { Repository } from 'typeorm';
 import { Applicant } from '../database/entities';
 import { SimulatorControl } from './simulator-control.service';
-import { hang } from './with-deadline';
+import { hang } from './hang';
 
 const TRADE_LINES = { FULL: 6, THIN: 1, NONE: 0 } as const;
 

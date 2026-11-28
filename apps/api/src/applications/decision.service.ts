@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { AML_SCREENING, CREDIT_BUREAU, ProviderUnavailableError } from '@whitebank/contracts';
@@ -11,7 +11,7 @@ import type { Clock } from '@whitebank/core';
 import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
 import { CLOCK } from '../common/clock';
 import { Applicant, CaseActivity, DecisionRecord, LoanApplication, LoanProduct } from '../database/entities';
-import { withDeadline } from '../simulators/with-deadline';
+import { withDeadline } from '../common/with-deadline';
 
 /** The pure engine behind a token, so tests can make the decision step fail (design D5a). */
 export const DECISION_ENGINE = Symbol('DECISION_ENGINE');
@@ -58,7 +58,7 @@ export class DecisionService {
     const app = await this.ds.getRepository(LoanApplication).findOneBy({ id: applicationId });
     if (!app) throw new NotFoundException(`Application ${applicationId} not found`);
     if (app.status !== ApplicationStatus.SUBMITTED) {
-      throw new Error(`Application ${app.reference} is ${app.status} but has no decision record`);
+      throw new ConflictException(`Application ${app.reference} is ${app.status} and has no automated decision to return.`);
     }
 
     const input = await this.buildInput(app);
@@ -70,7 +70,9 @@ export class DecisionService {
     } catch (e) {
       if (!isUniqueViolation(e) && !(e instanceof LostRace)) throw e;
       // Another request decided it first; return the one stored record.
-      return this.ds.getRepository(DecisionRecord).findOneByOrFail({ applicationId });
+      const winner = await this.ds.getRepository(DecisionRecord).findOneBy({ applicationId });
+      if (!winner) throw new ConflictException('This application changed while it was being decided. Try again.');
+      return winner;
     }
   }
 
@@ -83,7 +85,9 @@ export class DecisionService {
       .getOneOrFail();
     const product = await this.ds.getRepository(LoanProduct).findOneByOrFail({ code: app.productCode });
     if (product.configVersion !== app.productConfigVersion) {
-      throw new Error(`Pinned product version ${app.productCode} ${app.productConfigVersion} is no longer available`);
+      throw new ConflictException(
+        `Application ${app.reference} is pinned to product ${app.productCode} ${app.productConfigVersion}, which is no longer available, so it cannot be decided automatically.`,
+      );
     }
 
     // Gather in parallel, outside any transaction, each with its own deadline (design D5).

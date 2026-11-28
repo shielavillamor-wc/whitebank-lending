@@ -103,8 +103,13 @@ describe('application reads, decision records and replay (e2e)', () => {
       });
     });
 
-    it('requires sign-in for reads', async () => {
-      expectProblem(await request(http).get('/applications'), 401);
+    it('requires sign-in on every read', async () => {
+      for (const path of [
+        '/applications', `/applications/${f1.body.id}`, `/applications/${f1.body.id}/activity`, `/applications/${f1.body.id}/decision`,
+        '/reason-codes', `/decision-records/${f1.body.decision.id}/replay`,
+      ]) {
+        expectProblem(await request(http).get(path), 401);
+      }
     });
   });
 
@@ -138,7 +143,17 @@ describe('application reads, decision records and replay (e2e)', () => {
 
     it('denies the loan operations supervisor (scenario "Loan operations supervisor cannot read the decision record")', async () => {
       expectProblem(await get(`/applications/${f1.body.id}/decision`, await tokenFor(app, 'ella.reyes')), 403);
-      await get(`/applications/${f1.body.id}/decision`, await tokenFor(app, 'marco.bautista')).expect(200);
+    });
+
+    it('hides applicant financials from loan operations (scenario "Loan operations sees no applicant financial data")', async () => {
+      const ops = (await get(`/applications/${f1.body.id}/decision`, await tokenFor(app, 'marco.bautista')).expect(200)).body;
+      expect(ops.inputs.applicant).toEqual({ id: ids['Maria Santos'], fullName: 'Maria Santos' });
+      expect(JSON.stringify(ops.inputs)).not.toMatch(/IncomeCentavos|obligationsCentavos|dateOfBirth|employer|customerSince/);
+      expect(ops).toMatchObject({ outcome: 'APPROVE', terms: { totalRepayableCentavos: '19320000' } });
+      for (const u of ['paolo.tan', 'rina.aquino', 'diane.yu']) {
+        const full = (await get(`/applications/${f1.body.id}/decision`, await tokenFor(app, u)).expect(200)).body;
+        expect(full.inputs.applicant).toMatchObject({ declaredIncomeCentavos: '7800000', obligationsCentavos: '1200000' });
+      }
     });
 
     it('shows staff wording for reason codes (scenario "Readable reason codes on a referral")', async () => {
@@ -178,7 +193,7 @@ describe('application reads, decision records and replay (e2e)', () => {
     });
 
     it('denies loan operations and allows officers and approvers (scenario "Loan operations cannot replay")', async () => {
-      expectProblem(await replay(f1.body.decision.id, await tokenFor(app, 'marco.bautista')), 403);
+      for (const u of ['marco.bautista', 'ella.reyes']) expectProblem(await replay(f1.body.decision.id, await tokenFor(app, u)), 403);
       await replay(f1.body.decision.id, officer).expect(200);
       await replay(f1.body.decision.id, await tokenFor(app, 'rina.aquino')).expect(200);
     });

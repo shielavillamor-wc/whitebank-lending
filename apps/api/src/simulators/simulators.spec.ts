@@ -4,7 +4,7 @@ import { Applicant } from '../database/entities';
 import { SimAml } from './sim-aml';
 import { SimBureau } from './sim-bureau';
 import { SimulatorControl } from './simulator-control.service';
-import { withDeadline } from './with-deadline';
+import { withDeadline } from '../common/with-deadline';
 
 const joel = { id: 'a-joel', fullName: 'Joel Reyes', dateOfBirth: '1999-07-22', bureauFile: 'THIN', existingDefault: false, sanctionsFlag: false };
 const ramon = { id: 'a-ramon', fullName: 'Ramon Cruz', dateOfBirth: '1974-05-09', bureauFile: 'FULL', existingDefault: false, sanctionsFlag: true };

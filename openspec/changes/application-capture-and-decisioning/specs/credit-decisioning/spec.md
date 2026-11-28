@@ -140,6 +140,20 @@ Each application SHALL have at most one automated decision record. It stores the
 - **WHEN** the decision is requested for an application that is still `SUBMITTED`
 - **THEN** the response is 404 `application/problem+json` with the detail "This application has not been decided yet."
 
+### Requirement: Applicant data in decision records
+Loan operations, who may not read the applicant directory, MUST receive the applicant snapshot in a decision record's `inputs` reduced to `id` and `fullName`. Loan officers, approvers and compliance receive the full snapshot.
+
+#### Scenario: Loan operations sees no applicant financial data
+- **WHEN** `marco.bautista` requests `GET /applications/:id/decision` for the F1 application
+- **THEN** the response is 200 and `inputs.applicant` holds only `id` and `fullName`, while loan officers, approvers and compliance receive the full applicant snapshot
+
+### Requirement: Unverifiable income
+A verified income of zero SHALL be treated as unverifiable: the case is referred with `R03`, the `income-mismatch` rule is `WARN` with value "No verified income", and no ratio is recorded.
+
+#### Scenario: Zero verified income
+- **WHEN** the decision engine evaluates an applicant whose verified income is 0
+- **THEN** reason codes include `R03`, `metrics` ratios are null, and no rule value contains "Infinity"
+
 ### Requirement: Decision replay
 `GET /decision-records/:id/replay` SHALL re-run the stored inputs through the stored rule-set and scorecard versions and return the stored result, the replayed result and `matches`. It is available to loan officers, approvers and compliance.
 
@@ -200,6 +214,10 @@ When the credit bureau or AML screening is unavailable (outage or timeout), the 
 #### Scenario: Retry with an unknown or malformed id
 - **WHEN** an officer posts `/applications/:id/decision` with an id that does not exist, or one that is not a UUID
 - **THEN** the response is 404 or 400 `application/problem+json` respectively
+
+#### Scenario: Retry that cannot be decided automatically
+- **WHEN** an officer posts `/applications/:id/decision` for an application pinned to a product version that no longer exists, or one that left `SUBMITTED` without an automated decision
+- **THEN** the response is 409 `application/problem+json` with a detail explaining why, and nothing is created
 
 #### Scenario: Role not allowed to trigger a decision
 - **WHEN** `rina.aquino` posts `/applications/:id/decision`

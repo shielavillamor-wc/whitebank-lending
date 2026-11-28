@@ -81,8 +81,10 @@ export function decide(input: DecisionInput, rs: RuleSet): DecisionResult {
   const instalment = d(total).dividedBy(input.tenorMonths);
   const dtiAfterLoan = ratio(d(applicant.obligationsCentavos).plus(instalment), income);
   const verified = applicant.verifiedIncomeCentavos;
+  // A verified income of zero cannot support the declared income: refer with R03, record no ratio.
+  const noVerifiedIncome = verified !== null && verified <= 0n;
   const mismatch =
-    verified === null ? null : Decimal.max(0, ratio(d(applicant.declaredIncomeCentavos - verified), verified) ?? Infinity);
+    verified === null || noVerifiedIncome ? null : Decimal.max(0, ratio(d(applicant.declaredIncomeCentavos - verified), verified)!);
 
   const triggers: ReasonCode[] = [];
   if (bureau.fileType !== 'FULL') triggers.push('R01');
@@ -91,8 +93,12 @@ export function decide(input: DecisionInput, rs: RuleSet): DecisionResult {
   add('dti-after-loan', dtiOver ? 'WARN' : 'PASS', dtiAfterLoan === null ? 'No income' : fmtPct(dtiAfterLoan));
   if (dtiOver) triggers.push('R02');
 
-  const mismatchOver = mismatch !== null && mismatch.greaterThan(rs.incomeMismatchCap);
-  add('income-mismatch', mismatchOver ? 'WARN' : 'PASS', mismatch === null ? 'Not verified' : fmtPct(mismatch));
+  const mismatchOver = noVerifiedIncome || (mismatch !== null && mismatch.greaterThan(rs.incomeMismatchCap));
+  add(
+    'income-mismatch',
+    mismatchOver ? 'WARN' : 'PASS',
+    noVerifiedIncome ? 'No verified income' : mismatch === null ? 'Not verified' : fmtPct(mismatch),
+  );
   if (mismatchOver) triggers.push('R03');
 
   if (bureau.recentMissedPayment) triggers.push('R04');

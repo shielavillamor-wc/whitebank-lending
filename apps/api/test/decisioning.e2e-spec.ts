@@ -23,13 +23,13 @@ describe('automated decisioning (e2e)', () => {
     (await request(http).get(`/applications/${applicationId}/decision`).set(auth(officer)).expect(200)).body;
 
   /** Inserts a SUBMITTED application directly, as if decisioning had crashed after capture. */
-  async function stuckApplication(name: string, amount = 15_000_000, tenor = 24): Promise<string> {
+  async function stuckApplication(name: string, amount = 15_000_000, tenor = 24, status = 'SUBMITTED', version = 'v6'): Promise<string> {
     const [{ id }] = await ds.query(
       `INSERT INTO loan_application (reference, applicant_id, product_code, product_config_version, amount_centavos, tenor_months,
          status, created_by, consent_credit_check, consent_data_processing, consent_terms, terms_version, consent_captured_at, channel)
-       VALUES ('APP-' || nextval('application_reference_seq'), $1, 'PL', 'v6', $2, $3, 'SUBMITTED', $4, true, true, true, 'v3.2', now(), 'BACKOFFICE')
+       VALUES ('APP-' || nextval('application_reference_seq'), $1, 'PL', $5, $2, $3, $6, $4, true, true, true, 'v3.2', now(), 'BACKOFFICE')
        RETURNING id`,
-      [ids[name], amount, tenor, officerId],
+      [ids[name], amount, tenor, officerId, version, status],
     );
     await ds.query(
       `INSERT INTO case_activity (application_id, actor_id, actor_role, action, to_status) VALUES ($1, $2, 'LOAN_OFFICER', 'APPLICATION_SUBMITTED', 'SUBMITTED')`,
@@ -212,9 +212,26 @@ describe('automated decisioning (e2e)', () => {
       expectProblem(await retry('not-a-uuid'), 400);
     });
 
-    it('denies the approver (scenario "Role not allowed to trigger a decision")', async () => {
+    it('returns a readable 409 when the case cannot be decided automatically (scenario "Retry that cannot be decided automatically")', async () => {
+      const oldVersion = await stuckApplication('Maria Santos', 15_000_000, 24, 'SUBMITTED', 'v5');
+      const res = await retry(oldVersion);
+      expectProblem(res, 409);
+      expect(res.body.detail).toMatch(/pinned to product PL v5, which is no longer available/);
+
+      const noRecord = await stuckApplication('Joel Reyes', 20_000_000, 36, 'REFERRED');
+      const res2 = await retry(noRecord);
+      expectProblem(res2, 409);
+      expect(res2.body.detail).toMatch(/is REFERRED and has no automated decision/);
+    });
+
+    it('requires sign-in', async () => {
       const id = await stuckApplication('Maria Santos');
-      expectProblem(await retry(id, await tokenFor(app, 'rina.aquino')), 403);
+      expectProblem(await request(http).post(`/applications/${id}/decision`), 401);
+    });
+
+    it('denies every role but the loan officer (scenario "Role not allowed to trigger a decision")', async () => {
+      const id = await stuckApplication('Maria Santos');
+      for (const u of ['rina.aquino', 'marco.bautista', 'ella.reyes', 'diane.yu']) expectProblem(await retry(id, await tokenFor(app, u)), 403);
       const [{ status }] = await ds.query('SELECT status FROM loan_application WHERE id = $1', [id]);
       expect(status).toBe('SUBMITTED');
     });

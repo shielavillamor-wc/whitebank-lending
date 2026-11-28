@@ -3,7 +3,7 @@ import { AmlRequest, AmlResult, AmlScreeningPort, ProviderUnavailableError } fro
 import { Repository } from 'typeorm';
 import { Applicant } from '../database/entities';
 import { SimulatorControl } from './simulator-control.service';
-import { hang } from './with-deadline';
+import { hang } from './hang';
 
 export const SYNTHETIC_SANCTIONS_LIST = 'Synthetic sanctions list';
 

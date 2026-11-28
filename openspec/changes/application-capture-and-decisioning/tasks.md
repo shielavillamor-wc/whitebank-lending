@@ -40,6 +40,10 @@
 
 - [x] 7.1 Update the README: endpoint/role matrix, new env vars, a curl walkthrough of F1, F2 and the bureau outage, reason code table, and the scorecard summary with the PRD score difference noted. Verify that the README walkthrough commands run as written against a freshly seeded local API and give the documented outcomes, and that `pnpm test` and `pnpm build` pass
 
+## 8. Code review fixes
+
+- [x] 8.1 Reduce `inputs.applicant` to id and name for loan operations; return 409 for undecidable retries; move `withDeadline` to `common/`; treat zero verified income as R03 without an "Infinity" ratio; add 401/403 checks for every new endpoint. Verify with e2e tests for scenarios "Loan operations sees no applicant financial data" and "Retry that cannot be decided automatically", and a unit test for "Zero verified income"
+
 ## Workflow follow-up
 
 - Owner sign-off on ADR 0004.

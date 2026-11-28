@@ -1,4 +1,4 @@
-import { DecisionResultJson, reasonCode, ReasonCode } from '@whitebank/core';
+import { DecisionResultJson, reasonCode, ReasonCode, Role } from '@whitebank/core';
 import { Applicant, CaseActivity, DecisionRecord, LoanApplication, StaffUser } from '../database/entities';
 
 const reasons = (codes: ReasonCode[]) => codes.map((code) => ({ code, staffText: reasonCode(code).staffText }));
@@ -14,8 +14,17 @@ export function decisionSummary(d: DecisionRecord) {
   };
 }
 
-/** Full decision record for officers, approvers, loan operations and compliance. */
-export function decisionView(d: DecisionRecord) {
+/** Roles that may see applicant personal and financial data (same as GET /applicants). */
+export const APPLICANT_DATA_ROLES: readonly Role[] = [Role.LOAN_OFFICER, Role.APPROVER, Role.COMPLIANCE];
+
+/**
+ * Decision record view. Roles outside APPLICANT_DATA_ROLES (loan operations) get the applicant
+ * snapshot reduced to id and name, so the record cannot be used to bypass the applicant directory.
+ */
+export function decisionView(d: DecisionRecord, viewer: Role) {
+  const inputs = APPLICANT_DATA_ROLES.includes(viewer)
+    ? d.inputs
+    : { ...d.inputs, applicant: { id: d.inputs.applicant.id, fullName: d.inputs.applicant.fullName } };
   return {
     id: d.id,
     applicationId: d.applicationId,
@@ -30,7 +39,7 @@ export function decisionView(d: DecisionRecord) {
     terms: d.terms,
     ruleSetVersion: d.ruleSetVersion,
     scorecardVersion: d.scorecardVersion,
-    inputs: d.inputs,
+    inputs,
     decidedAt: d.decidedAt.toISOString(),
   };
 }

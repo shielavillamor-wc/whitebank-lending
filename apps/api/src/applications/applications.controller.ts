@@ -43,8 +43,8 @@ export class ApplicationsController {
 
   @Get(':id/decision')
   @Roles(Role.LOAN_OFFICER, Role.APPROVER, Role.LOAN_OPERATIONS, Role.COMPLIANCE)
-  async decision(@Param('id', uuid) id: string) {
-    return decisionView(await this.applications.decision(id));
+  async decision(@Param('id', uuid) id: string, @CurrentUser() user: StaffUser) {
+    return decisionView(await this.applications.decision(id), user.role);
   }
 
   /** Decides a stuck SUBMITTED application; a no-op returning the record if already decided. */
@@ -52,6 +52,6 @@ export class ApplicationsController {
   @HttpCode(200)
   @Roles(Role.LOAN_OFFICER)
   async retryDecision(@Param('id', uuid) id: string, @CurrentUser() user: StaffUser) {
-    return decisionView(await this.decisions.decideApplication(id, { requestedBy: user.id }));
+    return decisionView(await this.decisions.decideApplication(id, { requestedBy: user.id }), user.role);
   }
 }

@@ -123,6 +123,8 @@ R01–R04 and R09 are the prototype's. Borrower text never reveals scores (PRD: 
 | `GET /reason-codes` | all roles |
 | `GET /simulators`, `PUT /simulators/:service` | all roles, when `SIMULATOR_CONTROLS_ENABLED` is not `false` |
 
+- **Applicant data in decision records:** loan operations can read decision records (booking needs the terms) but not the applicant directory, so their view of `inputs.applicant` is reduced to `id` and `fullName`. Officers, approvers and compliance get the full snapshot.
+- **Undecidable retries:** an application pinned to a product version that no longer exists, or one that left `SUBMITTED` without a record, returns 409 with a readable detail instead of 500.
 - **Validation:** `amountCentavos` must be a string matching `^\d+$`. Product-limit messages use `formatPeso`. Unknown `applicantId` or `productCode` → 400 field error, since they are body references, not resources in the URL.
 - **New env vars:** `PROVIDER_TIMEOUT_MS` (default 2000) and `SIMULATOR_CONTROLS_ENABLED` (default `true`). Both are validated in `validateEnv` and documented in the README.
 
@@ -139,6 +141,9 @@ R01–R04 and R09 are the prototype's. Borrower text never reveals scores (PRD: 
 - [In-memory simulator modes] → Single instance only. A restart resets them to `NORMAL`, which is a safe default.
 - [Open-to-everyone simulator controls] → Demo-only, with a server-side log and an env switch. Any staff user can force referrals, but nothing can be approved or booked this way.
 - [Decision after capture is not in the capture transaction] → Intended, so captured work is never lost. Recovery is idempotent through the retry endpoint.
+- [Concurrent retries each call the providers before the unique constraint settles the race] → Harmless with simulators. A real bureau adapter would log extra hard inquiries, so it should take an advisory lock or claim row per application before gathering.
+- [Product versions are not kept as history] → `loan_product` holds one row per code, so a product update would strand SUBMITTED applications pinned to the old version (they get 409). A version history table is needed before product edits exist.
+- [`decidedAt` uses the wall clock while `decisionDate` uses the injected Clock] → Intended: `decisionDate` drives the rules and is pinned in tests; `decidedAt` is the audit timestamp. Under the pinned e2e clock the two dates can differ.
 - [Partial unique index must track new statuses] → Called out in D6. The next change updates it with its statuses.
 
 ## Migration Plan
