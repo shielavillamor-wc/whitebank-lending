@@ -1,5 +1,15 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Activity detail redaction
+Roles that may not read applicant data (loan operations and loan operations supervisors) SHALL receive case activity details without applicant financial figures: no verified income values, no debt-to-income ratios, and statement analyses reduced to `available`, `provider` and `simulated`. Loan officers, approvers and compliance receive the full details.
+
+#### Scenario: Loan operations sees no applicant financials in the activity
+- **GIVEN** the F2 application has a statement analysis and a recommendation
+- **WHEN** `marco.bautista` or `ella.reyes` reads `GET /applications/:id/activity`
+- **THEN** the `STATEMENT_ANALYSED` detail is only the request id and `analysis` `{ available, provider, simulated }`, no entry contains a verified income or `dtiAfterLoan`, and compliance still sees both
+
 ## MODIFIED Requirements
 
 ### Requirement: Duplicate application protection

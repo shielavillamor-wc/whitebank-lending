@@ -279,7 +279,24 @@ describe('referral review (e2e)', () => {
 
     it('denies loan operations (scenario "Loan operations cannot read the review")', async () => {
       const id = await f2.capture(ids['Joel Reyes']);
-      expectProblem(await request(http).get(`/applications/${id}/review`).set(auth(await tokenFor(app, 'marco.bautista'))), 403);
+      for (const u of ['marco.bautista', 'ella.reyes']) {
+        expectProblem(await request(http).get(`/applications/${id}/review`).set(auth(await tokenFor(app, u))), 403);
+      }
+    });
+
+    it('hides applicant financials in the activity from loan operations (scenario "Loan operations sees no applicant financials in the activity")', async () => {
+      const id = await f2.pending(ids['Joel Reyes']);
+      for (const u of ['marco.bautista', 'ella.reyes']) {
+        const res = await request(http).get(`/applications/${id}/activity`).set(auth(await tokenFor(app, u))).expect(200);
+        expect(res.text).not.toMatch(/5480000|averageSalaryCredit|recurringObligations|VerifiedIncome|dtiAfterLoan/);
+        const analysed = res.body.find((e: { action: string }) => e.action === 'STATEMENT_ANALYSED');
+        expect(analysed.detail).toEqual({ infoRequestId: expect.any(String), analysis: { available: true, provider: 'SimStatements', simulated: true } });
+        const recommended = res.body.find((e: { action: string }) => e.action === 'RECOMMENDATION_SUBMITTED');
+        expect(recommended.detail).toMatchObject({ amountCentavos: '12000000', overrideLevel: 'ABOVE' });
+      }
+      const full = await request(http).get(`/applications/${id}/activity`).set(auth(await tokenFor(app, 'diane.yu'))).expect(200);
+      expect(full.text).toContain('"verifiedIncomeCentavos":"5480000"');
+      expect(full.text).toContain('"dtiAfterLoan":"0.2054"');
     });
 
     it('requires sign-in and valid ids', async () => {

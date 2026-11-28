@@ -60,6 +60,14 @@ The approving user MUST NOT be the officer who submitted the recommendation bein
 - **WHEN** that user approves the application
 - **THEN** the response is 403 `application/problem+json` with the detail "You recommended this application; a different approver must decide it." and the application stays `PENDING_APPROVAL`
 
+### Requirement: Acting user checked at decision time
+Every review and approval action SHALL re-read the acting user inside its transaction. A user deactivated after signing in gets 401, and a user whose stored role no longer allows the action gets 403 with the role-guard detail, even when the change lands while the request waits for the application lock.
+
+#### Scenario: Approver changed while the decision waited
+- **GIVEN** an approver's request has passed the role guard
+- **WHEN** their role is changed to `LOAN_OFFICER`, or they are deactivated, before the decision transaction runs
+- **THEN** the decision is refused with 403 or 401 respectively, nothing is recorded, and the application stays `PENDING_APPROVAL`
+
 ### Requirement: Approval authority
 An approver SHALL approve only when the amount is within their authority limit and the automated decision's grade is one of their approvable grades. Otherwise the response is 403 "This approval is above your authority (<limit>, grades <grades>)." and the application stays `PENDING_APPROVAL`. Decline and return are not limited.
 

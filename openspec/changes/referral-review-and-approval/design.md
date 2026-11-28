@@ -44,6 +44,8 @@ Each transition runs in one transaction that serialises all actions on the appli
 
 A concurrent second action, such as an approve racing a return, waits on the lock, then sees the new status and gets 409.
 
+Under the lock every action also re-reads the acting user: inactive → 401 "Your session is invalid or has expired. Sign in again."; stored role not the one the action needs → 403 with the role-guard detail. This closes the gap where a role change lands while a request waits on the lock.
+
 ### D2. Pure rules in `packages/core` (`review/`)
 - `classifyOverride(requested, recommendation)` returns `{ override, level: 'NONE' | 'BELOW' | 'ABOVE' }`:
   - `DECLINE` → `ABOVE`;
@@ -51,7 +53,7 @@ A concurrent second action, such as an approve racing a return, waits on the loc
   - otherwise any difference in amount or tenor → `BELOW`;
   - else `NONE`.
   - The threshold is the constant `OVERRIDE_THRESHOLD_CENTAVOS`.
-- `checkAuthority(approver, amount, grade)` returns `{ ok, reason }`:
+- `checkAuthority(approver, amount, grade)` returns a boolean; `authorityText(approver)` builds the 403 detail:
   - not ok if `authorityLimitCentavos` is null or below the amount;
   - not ok if the grade is null or not in `approvableGrades`.
 - `priceTerms(amount, tenor, rateByGrade, grade)` returns `{ monthlyRatePct, interestCentavos, totalRepayableCentavos }` via `addOnInterest` (ADR 0002).
@@ -148,6 +150,7 @@ Approved terms are copied from the latest recommendation. `secondApprovalOfOverr
   - the simulated upload returns 200 with the updated request (including `analysis`) plus `applicationStatus`.
 - The recommendation and simulated-upload POSTs check the application (404, or 400 for a malformed id) and, for the upload, that the request belongs to that application (404 otherwise).
 - Money is sent as integer strings, and ratios as 4-place decimal strings.
+- **Activity redaction:** `GET /applications/:id/activity` stays open to every role, but for roles outside the applicant-data roles `activityView` drops `previousVerifiedIncomeCentavos`, `verifiedIncomeCentavos` and `dtiAfterLoan`, and reduces `analysis` to `{ available, provider, simulated }`. Without this, the activity would bypass the 403 on `/review`.
 - Field-level 400s use the existing `ValidationFailedException`. Conditional requirements (amount and tenor only for `COUNTER_OFFER`; `declineReason` only for `DECLINE`; `overrideReason` only for overrides) are checked in the service and reported as field errors, so the messages match the spec.
 
 ### D8. Test strategy
@@ -174,6 +177,7 @@ Approved terms are copied from the latest recommendation. `secondApprovalOfOverr
 - **Information-request due dates are not enforced (no expiry job).** Recorded only; SLAs are out of scope.
 - **Unscored referrals can only be declined.** This is the safe default given no price exists. A real bank might route them to manual pricing.
 - **The `PL` maximum (₱500,000) is below Rina's ₱1,000,000 authority**, so the amount limit is only exercised with a test approver. The rule is still enforced and tested.
+- **Timestamps:** `requestedAt`, `fulfilledAt` and `createdAt` are wall-clock audit times, like `decidedAt`. `dueDate` is a business date from the injected Clock, so under the pinned test date the two can differ.
 - **Partial unique index:** recreating it locks `loan_application` briefly. The table is small.
 
 ## Migration Plan

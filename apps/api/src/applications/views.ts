@@ -86,7 +86,24 @@ export function applicationView(a: LoanApplication, applicant: Applicant, creato
   };
 }
 
-export function activityView(e: CaseActivity, actorName: string | undefined) {
+/** Activity detail keys that carry applicant financial figures. */
+const FINANCIAL_DETAIL_KEYS = ['previousVerifiedIncomeCentavos', 'verifiedIncomeCentavos', 'dtiAfterLoan'];
+
+/**
+ * Roles outside APPLICANT_DATA_ROLES (loan operations) get activity details without applicant
+ * financial figures, so the history cannot bypass the applicant directory or the review read.
+ */
+function redactDetail(detail: Record<string, unknown>, viewer: Role): Record<string, unknown> {
+  if (APPLICANT_DATA_ROLES.includes(viewer)) return detail;
+  const out = Object.fromEntries(Object.entries(detail).filter(([k]) => !FINANCIAL_DETAIL_KEYS.includes(k)));
+  const analysis = detail.analysis as { available?: unknown; provider?: unknown; simulated?: unknown } | undefined;
+  if (analysis && typeof analysis === 'object') {
+    out.analysis = { available: analysis.available, provider: analysis.provider, simulated: analysis.simulated };
+  }
+  return out;
+}
+
+export function activityView(e: CaseActivity, actorName: string | undefined, viewer: Role) {
   return {
     id: e.id,
     action: e.action,
@@ -97,7 +114,7 @@ export function activityView(e: CaseActivity, actorName: string | undefined) {
     actorRole: e.actorRole,
     fromStatus: e.fromStatus,
     toStatus: e.toStatus,
-    detail: e.detail,
+    detail: redactDetail(e.detail, viewer),
     createdAt: e.createdAt.toISOString(),
   };
 }

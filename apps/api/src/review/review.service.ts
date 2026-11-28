@@ -1,10 +1,10 @@
-import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { ProviderUnavailableError, STATEMENT_ANALYSIS } from '@whitebank/contracts';
 import type { StatementAnalysisPort } from '@whitebank/contracts';
 import {
-  addDays, ApplicationStatus, authorityText, checkAuthority, classifyOverride, dtiAfterLoan, formatPeso, parseCentavos,
+  addDays, ApplicationStatus, authorityText, Role, checkAuthority, classifyOverride, dtiAfterLoan, formatPeso, parseCentavos,
   priceTerms, PricedTerms,
 } from '@whitebank/core';
 import type { Clock } from '@whitebank/core';
@@ -65,6 +65,17 @@ export class ReviewService {
     });
   }
 
+  /**
+   * The acting user as stored now, read inside the locked transaction. A role change or
+   * deactivation that lands while the request waits on the lock still stops it (ADR 0003 R2–R4).
+   */
+  private async actingUser(m: EntityManager, user: StaffUser, role: Role): Promise<StaffUser> {
+    const current = await m.getRepository(StaffUser).findOneBy({ id: user.id });
+    if (!current || !current.isActive) throw new UnauthorizedException('Your session is invalid or has expired. Sign in again.');
+    if (current.role !== role) throw new ForbiddenException(`Your role (${current.role}) is not permitted to perform this action.`);
+    return current;
+  }
+
   private requireStatus(app: LoanApplication, expected: ApplicationStatus, what: string): void {
     if (app.status !== expected) {
       throw new ConflictException(`Application ${app.reference} is ${app.status}; ${what} is only possible when it is ${expected}.`);
@@ -97,8 +108,9 @@ export class ReviewService {
 
   // ---------- information request ----------
 
-  async requestInfo(applicationId: string, dto: CreateInfoRequestDto, officer: StaffUser) {
+  async requestInfo(applicationId: string, dto: CreateInfoRequestDto, user: StaffUser) {
     return this.locked(applicationId, async (m, app) => {
+      const officer = await this.actingUser(m, user, Role.LOAN_OFFICER);
       this.requireStatus(app, ApplicationStatus.REFERRED, 'requesting information');
       const request = await m.save(
         m.create(InfoRequest, {
@@ -124,7 +136,7 @@ export class ReviewService {
 
   // ---------- simulated borrower upload (design D4) ----------
 
-  async simulateUpload(applicationId: string, requestId: string, officer: StaffUser) {
+  async simulateUpload(applicationId: string, requestId: string, user: StaffUser) {
     if (!this.config.get<boolean>('SIMULATOR_CONTROLS_ENABLED')) throw new NotFoundException('Simulator controls are not available.');
     const app = await this.assertApplication(applicationId);
     const pending = await this.ds.getRepository(InfoRequest).findOneBy({ id: requestId, applicationId });
@@ -137,6 +149,7 @@ export class ReviewService {
     const analysis = await this.analyse(applicant);
 
     return this.locked(applicationId, async (m, locked) => {
+      const officer = await this.actingUser(m, user, Role.LOAN_OFFICER);
       const request = await m.getRepository(InfoRequest).findOneByOrFail({ id: requestId, applicationId });
       this.requireOpen(request, locked);
       this.requireStatus(locked, ApplicationStatus.INFO_REQUESTED, 'a borrower upload');
@@ -204,8 +217,9 @@ export class ReviewService {
 
   // ---------- recommendation (design D2, D3) ----------
 
-  async recommend(applicationId: string, dto: RecommendationDto, officer: StaffUser) {
+  async recommend(applicationId: string, dto: RecommendationDto, user: StaffUser) {
     return this.locked(applicationId, async (m, app) => {
+      const officer = await this.actingUser(m, user, Role.LOAN_OFFICER);
       this.requireStatus(app, ApplicationStatus.REFERRED, 'a recommendation');
       const product = await m.getRepository(LoanProduct).findOneByOrFail({ code: app.productCode });
       if (product.configVersion !== app.productConfigVersion) {
@@ -315,6 +329,8 @@ export class ReviewService {
 
   async decide(applicationId: string, dto: ApprovalDecisionDto, user: StaffUser) {
     return this.locked(applicationId, async (m, app) => {
+      // The acting user's role, status and authority as stored now, read under the lock (ADR 0003 R4).
+      const approver = await this.actingUser(m, user, Role.APPROVER);
       this.requireStatus(app, ApplicationStatus.PENDING_APPROVAL, 'an approver decision');
 
       const errors: FieldError[] = [];
@@ -330,8 +346,6 @@ export class ReviewService {
         .orderBy('r.createdAt', 'DESC')
         .addOrderBy('r.id', 'DESC')
         .getOneOrFail();
-      // The acting user's authority as stored now, read under the lock (ADR 0003 R4).
-      const approver = await m.getRepository(StaffUser).findOneByOrFail({ id: user.id });
 
       const acknowledged = dto.overrideAcknowledged === true;
       let secondApproval = false;

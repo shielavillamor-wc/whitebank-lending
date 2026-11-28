@@ -34,6 +34,10 @@ Tasks 4.1–5.3 all use the locked-transaction pattern built in 4.0.
 
 - [x] 6.1 Add `GET /applications/:id/review` and `GET /review-codes`. Verify with e2e tests for scenarios "Review history for F2", "Loan operations cannot read the review" and "Review codes", plus 401 for both endpoints and 404/400 for unknown and malformed application ids
 
+## 8. Code review fixes
+
+- [x] 8.1 Redact applicant financials from activity details for loan operations; re-check the acting user's role and active flag under the lock for every review and approval action; add CHECKs tying override reasons and second approvals to their actions. Verify with e2e tests for scenarios "Loan operations sees no applicant financials in the activity" and "Approver changed while the decision waited", plus the loan operations supervisor on `GET /applications/:id/review`
+
 ## 7. Documentation
 
 - [x] 7.1 Update the README: access matrix rows, review codes, the approval rules, and the F2 walkthrough continued through information request, simulated upload, counter-offer and approval. Verify that the walkthrough runs as written against a freshly seeded local API with the documented outcomes, and that `pnpm test` and `pnpm build` pass

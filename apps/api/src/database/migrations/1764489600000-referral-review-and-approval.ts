@@ -62,7 +62,9 @@ export class ReferralReviewAndApproval1764489600000 implements MigrationInterfac
         created_at timestamptz NOT NULL DEFAULT now(),
         ${termsAllOrNone(`action <> 'DECLINE'`)},
         CHECK ((action = 'DECLINE') = (decline_reason IS NOT NULL)),
-        CHECK (override = (override_level <> 'NONE'))
+        CHECK (override = (override_level <> 'NONE')),
+        CHECK (action <> 'DECLINE' OR override_level = 'ABOVE'),
+        CHECK ((override_reason IS NULL) = (action = 'DECLINE' OR override_level = 'NONE'))
       )`);
     await q.query(`CREATE INDEX recommendation_application_idx ON recommendation (application_id, created_at, id)`);
 
@@ -81,7 +83,8 @@ export class ReferralReviewAndApproval1764489600000 implements MigrationInterfac
         created_at timestamptz NOT NULL DEFAULT now(),
         ${termsAllOrNone(`action = 'APPROVE'`)},
         CHECK ((action = 'DECLINE') = (decline_reason IS NOT NULL)),
-        CHECK (action <> 'RETURN' OR note IS NOT NULL)
+        CHECK (action <> 'RETURN' OR note IS NOT NULL),
+        CHECK (NOT second_approval_of_override OR (action = 'APPROVE' AND override_acknowledged))
       )`);
     await q.query(`CREATE INDEX approval_decision_application_idx ON approval_decision (application_id, created_at, id)`);
 

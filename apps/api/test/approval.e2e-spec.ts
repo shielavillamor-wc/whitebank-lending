@@ -1,6 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
+import { ReviewService } from '../src/review/review.service';
+import { StaffUser } from '../src/database/entities';
 import { createTestApp } from './app-factory';
 import { auth, expectProblem, resetApplications, tokenFor } from './helpers';
 import { F2, removeTestUsers, setup, testUser } from './review-helpers';
@@ -132,6 +134,30 @@ describe('credit approval (e2e)', () => {
       expectProblem(res, 403);
       expect(res.body.detail).toBe('You recommended this application; a different approver must decide it.');
       expect(await status(id)).toBe('PENDING_APPROVAL');
+    });
+
+    it('re-checks the approver under the lock (scenario "Approver changed while the decision waited")', async () => {
+      const approverId = await testUser(ds, 'test.stale', 'APPROVER', '100000000', ['A', 'B', 'C']);
+      const staleUser = await ds.getRepository(StaffUser).findOneByOrFail({ id: approverId }); // as the guard saw it
+      const id = await f2.pending(ids['Joel Reyes']);
+      const service = app.get(ReviewService);
+
+      await ds.query(`UPDATE staff_user SET role = 'LOAN_OFFICER' WHERE id = $1`, [approverId]);
+      await expect(service.decide(id, { action: 'APPROVE', overrideAcknowledged: true }, staleUser)).rejects.toMatchObject({
+        status: 403, message: 'Your role (LOAN_OFFICER) is not permitted to perform this action.',
+      });
+      await ds.query(`UPDATE staff_user SET role = 'APPROVER', is_active = false WHERE id = $1`, [approverId]);
+      await expect(service.decide(id, { action: 'RETURN', note: 'Check again.' }, staleUser)).rejects.toMatchObject({ status: 401 });
+      expect(await status(id)).toBe('PENDING_APPROVAL');
+      expect(await decisions(id)).toBe(0);
+
+      // Officer side: a recommending officer whose role changed is stopped the same way.
+      const officerId = await testUser(ds, 'test.stale.officer', 'LOAN_OFFICER');
+      const staleOfficer = await ds.getRepository(StaffUser).findOneByOrFail({ id: officerId });
+      const referred = await f2.reviewed(ids['Liza Navarro']);
+      await ds.query(`UPDATE staff_user SET role = 'COMPLIANCE' WHERE id = $1`, [officerId]);
+      await expect(service.recommend(referred, f2.counterOffer() as never, staleOfficer)).rejects.toMatchObject({ status: 403 });
+      expect(await status(referred)).toBe('REFERRED');
     });
 
     it('blocks an amount above the approver limit (scenario "Amount above the approver\'s limit")', async () => {
