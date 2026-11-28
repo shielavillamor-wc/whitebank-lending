@@ -6,5 +6,7 @@ config({ path: resolve(__dirname, '../.env'), quiet: true });
 const testUrl =
   process.env.TEST_DATABASE_URL ?? 'postgres://whitebank:whitebank@localhost:5432/whitebank_lending_test';
 process.env.DATABASE_URL = testUrl;
-process.env.JWT_SECRET ??= 'e2e-test-secret-at-least-16-chars';
+// Tests sign in many times per file; the 429 path has its own test with a low limit.
+process.env.LOGIN_RATE_LIMIT ??= '10000';
+process.env.JWT_SECRET ||= 'e2e-only-signing-key-0123456789abcdef';
 process.env.DEMO_PASSWORD = 'whitebank-demo';

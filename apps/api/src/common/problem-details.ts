@@ -3,6 +3,7 @@ import {
   ValidationError, ValidationPipe,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { STATUS_CODES } from 'node:http';
 
 export interface FieldError { field: string; message: string }
 
@@ -19,6 +20,8 @@ const SLUGS: Record<number, [string, string]> = {
   403: ['forbidden', 'Forbidden'],
   404: ['not-found', 'Not found'],
   409: ['conflict', 'Conflict'],
+  413: ['payload-too-large', 'Payload too large'],
+  415: ['unsupported-media-type', 'Unsupported media type'],
   422: ['unprocessable', 'Unprocessable request'],
   429: ['too-many-requests', 'Too many requests'],
   500: ['internal-error', 'Internal server error'],
@@ -30,7 +33,9 @@ export interface ProblemBody {
 }
 
 export function problemFor(status: number, detail: string, instance: string, slug?: string): ProblemBody {
-  const [defSlug, title] = SLUGS[status] ?? (status >= 500 ? SLUGS[500] : SLUGS[400]);
+  const known = SLUGS[status];
+  const defSlug = known?.[0] ?? (status >= 500 ? SLUGS[500][0] : SLUGS[400][0]);
+  const title = known?.[1] ?? STATUS_CODES[status] ?? (status >= 500 ? SLUGS[500][1] : SLUGS[400][1]);
   return { type: TYPE_BASE + (slug ?? defSlug), title, status, detail, instance };
 }
 
@@ -59,8 +64,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       body = { ...problemFor(400, 'One or more fields are invalid.', instance, 'validation-error'), errors: exception.errors };
     } else if (exception instanceof HttpException) {
       body = problemFor(exception.getStatus(), detailOf(exception), instance);
-    } else if (isBodyParseError(exception)) {
-      body = problemFor(400, 'Request body is not valid JSON.', instance);
+    } else if (isClientHttpError(exception)) {
+      body = problemFor(exception.status, bodyErrorDetail(exception), instance);
     } else {
       this.logger.error(exception instanceof Error ? exception.stack : String(exception));
       body = problemFor(HttpStatus.INTERNAL_SERVER_ERROR, 'An unexpected error occurred. Please try again.', instance);
@@ -69,8 +74,25 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   }
 }
 
-function isBodyParseError(e: unknown): boolean {
-  return typeof e === 'object' && e !== null && (e as { type?: string }).type === 'entity.parse.failed';
+interface ClientHttpError { status: number; expose: boolean; type?: string }
+
+/** http-errors raised by body-parser/raw-body before a handler runs (bad JSON, too large, bad encoding). */
+function isClientHttpError(e: unknown): e is ClientHttpError {
+  if (typeof e !== 'object' || e === null) return false;
+  const { status, expose } = e as Partial<ClientHttpError>;
+  return expose === true && typeof status === 'number' && status >= 400 && status < 500;
+}
+
+const BODY_ERROR_DETAILS: Record<string, string> = {
+  'entity.parse.failed': 'Request body is not valid JSON.',
+  'entity.too.large': 'Request body is too large.',
+  'encoding.unsupported': 'Request body encoding is not supported.',
+  'charset.unsupported': 'Request body charset is not supported.',
+  'request.aborted': 'The request was aborted before the body was received.',
+};
+
+function bodyErrorDetail(e: ClientHttpError): string {
+  return BODY_ERROR_DETAILS[e.type ?? ''] ?? 'The request could not be processed.';
 }
 
 export function flattenValidationErrors(errors: ValidationError[], parent = ''): FieldError[] {

@@ -1,4 +1,5 @@
 import * as bcrypt from 'bcryptjs';
+import { GRADES, isRateString } from '@whitebank/core';
 import { DataSource } from 'typeorm';
 import { SEED_APPLICANTS, SEED_PRODUCTS, SEED_STAFF } from './seed-data';
 
@@ -6,6 +7,10 @@ const s = (v: bigint | null | undefined) => (v === null || v === undefined ? nul
 
 /** Idempotent: upserts on natural keys (username, full name + DOB, product code). */
 export async function seed(ds: DataSource, demoPassword: string): Promise<void> {
+  for (const p of SEED_PRODUCTS) {
+    const bad = GRADES.filter((g) => !isRateString(p.rateByGrade[g]));
+    if (bad.length) throw new Error(`Product ${p.code}: invalid rate string for grade(s) ${bad.join(', ')} (ADR 0002 R3)`);
+  }
   const passwordHash = await bcrypt.hash(demoPassword, 10);
   await ds.transaction(async (m) => {
     for (const u of SEED_STAFF) {

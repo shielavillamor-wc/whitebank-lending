@@ -83,6 +83,19 @@ describe('staff-access (e2e)', () => {
       expectProblem(await request(http).get('/auth/me').set('Authorization', `Bearer ${forged}`), 401);
     });
 
+    it('rejects validly signed tokens whose sub is missing or not a user id', async () => {
+      const signer = new JwtService({ secret: process.env.JWT_SECRET });
+      for (const payload of [{}, { sub: null }, { sub: 'not-a-uuid' }, { sub: 42 }]) {
+        const token = await signer.signAsync(payload as object);
+        const res = await request(http).get('/auth/me').set('Authorization', `Bearer ${token}`);
+        expectProblem(res, 401);
+      }
+    });
+
+    it('returns 401, not 403, for an unauthenticated call to a route with no declared roles', async () => {
+      expectProblem(await request(http).get('/__test__/undeclared'), 401);
+    });
+
     it('denies every role on routes with no declared roles (scenario "Endpoint with no declared roles")', async () => {
       for (const u of ['paolo.tan', 'rina.aquino', 'marco.bautista', 'ella.reyes', 'diane.yu']) {
         const res = await request(http).get('/__test__/undeclared').set('Authorization', `Bearer ${await tokenFor(app, u)}`);

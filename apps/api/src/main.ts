@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { configureApp } from './configure-app';
@@ -5,6 +6,6 @@ import { configureApp } from './configure-app';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   configureApp(app);
-  await app.listen(Number(process.env.API_PORT ?? 4000));
+  await app.listen(app.get(ConfigService).getOrThrow<number>('API_PORT'));
 }
 void bootstrap();

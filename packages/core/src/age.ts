@@ -8,7 +8,12 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 function parts(iso: string): [number, number, number] {
   const m = ISO_DATE.exec(iso);
   if (!m) throw new RangeError(`Invalid ISO date "${iso}"`);
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) {
+    throw new RangeError(`Invalid ISO date "${iso}"`);
+  }
+  return [y, mo, d];
 }
 
 /** Whole years between dateOfBirth and today (both YYYY-MM-DD). */

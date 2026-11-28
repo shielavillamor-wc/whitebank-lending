@@ -4,7 +4,6 @@ export class Foundation1764316800000 implements MigrationInterface {
   name = 'Foundation1764316800000';
 
   async up(q: QueryRunner): Promise<void> {
-    await q.query(`CREATE EXTENSION IF NOT EXISTS pgcrypto`);
     await q.query(`
       CREATE TABLE staff_user (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -42,7 +41,12 @@ export class Foundation1764316800000 implements MigrationInterface {
         min_tenor_months int NOT NULL CHECK (min_tenor_months > 0),
         max_tenor_months int NOT NULL,
         auto_approval_limit_centavos bigint NOT NULL,
-        rate_by_grade jsonb NOT NULL,
+        rate_by_grade jsonb NOT NULL CHECK (
+          jsonb_typeof(rate_by_grade) = 'object'
+          AND rate_by_grade ?& array['A','B','C','D','E']
+          AND NOT jsonb_path_exists(rate_by_grade, '$.keyvalue() ? (!(@.key like_regex "^[A-E]$"))')
+          AND NOT jsonb_path_exists(rate_by_grade, '$.* ? (@.type() != "string" || !(@ like_regex "^[0-9]+([.][0-9]+)?$"))')
+        ),
         config_version text NOT NULL,
         CHECK (max_amount_centavos >= min_amount_centavos),
         CHECK (max_tenor_months >= min_tenor_months),

@@ -70,9 +70,11 @@ Money is sent as integer-centavo strings (`"15000000"` = ₱150,000.00), and rat
 |---|---|---|---|
 | `DATABASE_URL` | yes | none | API database |
 | `TEST_DATABASE_URL` | for e2e | `…/whitebank_lending_test` | Database that e2e tests reset |
-| `JWT_SECRET` | yes, 16+ chars | **none**: the API refuses to start without it | Token signing |
+| `JWT_SECRET` | yes, 32+ chars | **none**: the API refuses to start without it | Token signing |
 | `DEMO_PASSWORD` | no | `whitebank-demo` | Password for all seeded accounts |
 | `API_PORT` | no | `4000` | API port |
+| `CORS_ORIGIN` | no | `http://localhost:3000` | Comma-separated origins allowed to call the API |
+| `LOGIN_RATE_LIMIT` | no | `10` | Sign-in attempts allowed per client IP per minute (then 429) |
 
 ## Repo layout
 See [AGENTS.md](AGENTS.md). Design notes live in `docs/design/` and ADRs in `docs/adr/`.

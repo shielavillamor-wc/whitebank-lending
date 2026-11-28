@@ -73,6 +73,11 @@ describe('applicant-records (e2e)', () => {
     expectProblem(res, 403);
   });
 
+  it('requires a token on list and by id', async () => {
+    expectProblem(await request(http).get('/applicants'), 401);
+    expectProblem(await request(http).get(`/applicants/${byName['Maria Santos'].id}`), 401);
+  });
+
   it('returns 404 for an unknown id (scenario "Unknown applicant id")', async () => {
     expectProblem(await get('00000000-0000-4000-8000-000000000000'), 404);
   });

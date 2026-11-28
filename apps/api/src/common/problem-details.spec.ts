@@ -35,6 +35,18 @@ describe('ProblemDetailsFilter', () => {
     expect(r.body).toMatchObject({ status, detail, title: expect.any(String), type: expect.any(String) });
   });
 
+  it('maps body-parser client errors to their own 4xx status', () => {
+    const tooLarge = Object.assign(new Error('request entity too large'), { status: 413, expose: true, type: 'entity.too.large' });
+    const res = run(tooLarge);
+    expect(res.statusCode).toBe(413);
+    expect(res.body).toMatchObject({ status: 413, title: 'Payload too large', detail: 'Request body is too large.' });
+  });
+
+  it('uses the standard reason phrase as title for unmapped statuses', () => {
+    const { HttpException } = jest.requireActual('@nestjs/common');
+    expect(run(new HttpException('Method not allowed here', 405)).body).toMatchObject({ status: 405, title: 'Method Not Allowed' });
+  });
+
   it('hides internals of unexpected errors', () => {
     const r = run(new Error('relation "secret_table" does not exist at SELECT * FROM secret_table'));
     expect(r.statusCode).toBe(500);

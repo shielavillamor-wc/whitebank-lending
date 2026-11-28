@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { ALL_ROLES } from '@whitebank/core';
 import { Public } from '../common/public.decorator';
 import { Roles } from '../common/roles.decorator';
@@ -12,6 +13,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @UseGuards(ThrottlerGuard) // per-IP sign-in limit (LOGIN_RATE_LIMIT per minute)
   @Post('login')
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
