@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  WhiteBank Lending MVP: a staff-only web app for one personal loan product, covering
+  application -> automated credit decision -> referral review -> approval -> booking.
+  Built for the AI'm Ready Product Engineer Challenge (deadline 2026-12-01 12:00 PH time).
+  All external services (credit bureau, KYC/AML, core banking, e-signature, disbursement)
+  are SIMULATED inside apps/api behind ports in packages/contracts, and each has a way to
+  trigger failures (outage, timeout). Never call a real provider API.
+  Synthetic data only. Money is stored as integer centavos (bigint); decimal.js for rates.
+  Every permission, maker-checker and authority-limit rule is enforced in the API,
+  never only in the UI. Decisions are immutable records with inputs + rule-set version.
+  Web only, no mobile app.
+
+rules:
+  proposal:
+    - Reference the challenge requirement (e.g. "Req 3.2 Score and bands") or PRD ID (e.g. LND-BKG-004) the change satisfies
+    - State what is out of scope and any assumption made where the brief is silent
+  specs:
+    - Every requirement has at least one GIVEN/WHEN/THEN scenario
+    - Include at least one invalid-input or unauthorized-role scenario for any endpoint that changes state
+  tasks:
+    - Every scenario maps to an automated test task
+    - Each task fits in about 2 hours
+
+operations:
+  apply:
+    guidance:
+      - Run pnpm test and pnpm build before reporting a task done
+  archive:
+    guidance:
+      - Confirm openspec/specs/<capability>/spec.md was updated
