@@ -8,7 +8,7 @@ Deadline: **Tue 1 Dec 2026, 12:00 noon (PH)**. See [challenge-brief.md](challeng
 |---|---|---|---|
 | 1 | `foundation-auth-and-seed` | Schema, seed data, sign-in, deny-by-default roles, problem+json errors (Req 1.1, 1.2) | Merged (PR #1), archived |
 | 2 | `application-capture-and-decisioning` | Application capture, simulated bureau and AML with failure toggles, knockouts, scorecard, bands, reason codes, immutable decision records with replay, activity history, ADR 0004 (Req 2, 3, 5.4, 6.1, 6.2) | Applied, reviewed, archived; PR open |
-| 3 | Referral review and approval | Request info, simulated upload, officer recommendation with override reason codes, approver decision within authority, maker-checker (Req 4) | Not started |
+| 3 | `referral-review-and-approval` | Request info, simulated upload and statement analysis, officer recommendation with override reason codes, approver decision within authority, maker-checker (Req 4) | Applied, reviewed, archived; PR open |
 | 4 | Booking | Simulated core banking, repayment schedule that reconciles, offer and e-signature, booking maker-checker, idempotent booking and disbursement, core timeout and retry (Req 5, 6) | Not started |
 | 5 | Backoffice UI | Next.js staff app for F1, F2 and the failure case; responsive; "SIMULATED" labels | Not started |
 | 6 | Submission | Deploy to the dev environment, design notes, AI evidence, video | Not started |

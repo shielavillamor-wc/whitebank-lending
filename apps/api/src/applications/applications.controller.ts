@@ -37,8 +37,8 @@ export class ApplicationsController {
 
   @Get(':id/activity')
   @Roles(...ALL_ROLES)
-  activity(@Param('id', uuid) id: string) {
-    return this.applications.activity(id);
+  activity(@Param('id', uuid) id: string, @CurrentUser() user: StaffUser) {
+    return this.applications.activity(id, user.role);
   }
 
   @Get(':id/decision')

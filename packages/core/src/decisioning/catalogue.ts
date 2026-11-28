@@ -1,9 +1,11 @@
-/** Application lifecycle statuses owned by this release (design D6). Later changes add more. */
+/** Application lifecycle statuses. Later changes add more. */
 export enum ApplicationStatus {
   SUBMITTED = 'SUBMITTED',
   APPROVED = 'APPROVED',
   REFERRED = 'REFERRED',
   DECLINED = 'DECLINED',
+  INFO_REQUESTED = 'INFO_REQUESTED',
+  PENDING_APPROVAL = 'PENDING_APPROVAL',
 }
 export const APPLICATION_STATUSES: readonly ApplicationStatus[] = Object.values(ApplicationStatus);
 
@@ -12,6 +14,8 @@ export const OPEN_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   ApplicationStatus.SUBMITTED,
   ApplicationStatus.APPROVED,
   ApplicationStatus.REFERRED,
+  ApplicationStatus.INFO_REQUESTED,
+  ApplicationStatus.PENDING_APPROVAL,
 ];
 
 /** Terms version the three consents are captured against, until terms management exists (design D5a). */

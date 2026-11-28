@@ -31,6 +31,7 @@ describe('simulator controls (e2e)', () => {
     expect(res.body).toEqual([
       { service: 'credit-bureau', provider: 'SimBureau', mode: 'NORMAL', simulated: true },
       { service: 'aml-screening', provider: 'SimAML', mode: 'NORMAL', simulated: true },
+      { service: 'statement-analysis', provider: 'SimStatements', mode: 'NORMAL', simulated: true },
     ]);
   });
 

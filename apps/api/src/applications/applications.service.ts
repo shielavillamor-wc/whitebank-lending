@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { ApplicationStatus, CONSENT_TERMS_VERSION, formatPeso, OPEN_APPLICATION_STATUSES, parseCentavos } from '@whitebank/core';
+import type { Role } from '@whitebank/core';
 import { DataSource, In, QueryFailedError } from 'typeorm';
 import { FieldError, ValidationFailedException } from '../common/problem-details';
 import { Applicant, CaseActivity, DecisionRecord, LoanApplication, LoanProduct, StaffUser } from '../database/entities';
@@ -143,13 +144,13 @@ export class ApplicationsService {
     );
   }
 
-  async activity(id: string) {
+  async activity(id: string, viewer: Role) {
     if (!(await this.ds.getRepository(LoanApplication).existsBy({ id }))) throw new NotFoundException(`Application ${id} not found`);
     const entries = await this.ds.getRepository(CaseActivity).find({ where: { applicationId: id }, order: { createdAt: 'ASC', id: 'ASC' } });
     const actorIds = [...new Set(entries.map((e) => e.actorId).filter((x): x is string => x !== null))];
     const actors = actorIds.length ? await this.ds.getRepository(StaffUser).findBy({ id: In(actorIds) }) : [];
     const names = new Map(actors.map((s) => [s.id, s.displayName]));
-    return entries.map((e) => activityView(e, e.actorId ? names.get(e.actorId) : undefined));
+    return entries.map((e) => activityView(e, e.actorId ? names.get(e.actorId) : undefined, viewer));
   }
 
   async decision(id: string) {

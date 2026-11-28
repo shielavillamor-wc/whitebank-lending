@@ -6,6 +6,7 @@ export type SimulatorMode = (typeof SIMULATOR_MODES)[number];
 export const SIMULATED_SERVICES = {
   'credit-bureau': 'SimBureau',
   'aml-screening': 'SimAML',
+  'statement-analysis': 'SimStatements',
 } as const;
 export type SimulatedService = keyof typeof SIMULATED_SERVICES;
 

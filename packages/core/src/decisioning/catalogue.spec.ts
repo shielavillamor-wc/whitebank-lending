@@ -22,9 +22,9 @@ describe('reason-code catalogue', () => {
 });
 
 describe('statuses and constants', () => {
-  it('defines the four statuses and which are open', () => {
-    expect(APPLICATION_STATUSES).toEqual(['SUBMITTED', 'APPROVED', 'REFERRED', 'DECLINED']);
-    expect(OPEN_APPLICATION_STATUSES).toEqual(['SUBMITTED', 'APPROVED', 'REFERRED']);
+  it('defines the statuses and which are open', () => {
+    expect(APPLICATION_STATUSES).toEqual(['SUBMITTED', 'APPROVED', 'REFERRED', 'DECLINED', 'INFO_REQUESTED', 'PENDING_APPROVAL']);
+    expect(OPEN_APPLICATION_STATUSES).toEqual(['SUBMITTED', 'APPROVED', 'REFERRED', 'INFO_REQUESTED', 'PENDING_APPROVAL']);
     expect(CONSENT_TERMS_VERSION).toBe('v3.2');
   });
 });

@@ -14,7 +14,7 @@ Two global guards run on every route: authentication (valid bearer token), then 
 - R2: Authorization decisions use the role stored in the database at request time, not the role claim in the token.
 - R3: A deactivated user receives 401 on their next request, even with an unexpired token.
 - R4: Action-level rules that depend on case data, such as maker-checker (actor ≠ preparer) and approver authority limits, are enforced in services inside the same transaction as the state change, in addition to the role guard.
-- R5: Authorization failures return 403 problem+json with the detail `Your role (<ROLE>) is not permitted to perform this action.`
+- R5: Role-guard failures return 403 problem+json with the detail `Your role (<ROLE>) is not permitted to perform this action.` Action-level refusals under R4 (maker-checker, authority limits) also return 403 problem+json, with a detail that names the specific rule (clarified with the owner 2026-11-28).
 
 ## Reconsider if
 SSO/MFA from the WhiteBank backoffice identity module (LND-PLT-001) becomes available. Authentication would be replaced, and R1–R5 would stay.

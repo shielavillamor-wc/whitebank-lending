@@ -26,7 +26,7 @@ Each simulator SHALL support modes `NORMAL`, `OUTAGE` (fails immediately) and `T
 
 #### Scenario: List simulators
 - **WHEN** a signed-in user requests `GET /simulators`
-- **THEN** the response lists `credit-bureau` and `aml-screening`, each with `mode` "NORMAL" and `simulated` true
+- **THEN** the response lists `credit-bureau`, `aml-screening` and `statement-analysis`, each with `mode` "NORMAL" and `simulated` true
 
 #### Scenario: Switch the bureau to outage and back
 - **WHEN** a signed-in user puts `{ "mode": "OUTAGE" }` to `/simulators/credit-bureau`, then `{ "mode": "NORMAL" }`
@@ -48,3 +48,15 @@ Each simulator SHALL support modes `NORMAL`, `OUTAGE` (fails immediately) and `T
 - **GIVEN** `SIMULATOR_CONTROLS_ENABLED` is `false`
 - **WHEN** a signed-in user calls `PUT /simulators/credit-bureau`
 - **THEN** the response is 404
+
+### Requirement: Simulated statement analysis
+Bank-statement analysis SHALL be reached only through a `StatementAnalysisPort` in `packages/contracts`, implemented by a simulator in `apps/api/src/simulators/` with provider name `SimStatements`. It derives the average salary credit (the synthetic statement income, or the declared income when none is set) and recurring obligations over 3 months from the applicant record, returns `simulated: true`, and never calls a network service.
+
+#### Scenario: Simulated analysis for Joel Reyes
+- **WHEN** the statement analysis runs for Joel Reyes
+- **THEN** the result has `provider` "SimStatements", `simulated` true, `months` 3, `averageSalaryCreditCentavos` "5480000" and `recurringObligationsCentavos` "600000"
+
+#### Scenario: Statement analysis outage
+- **GIVEN** the `statement-analysis` simulator is in `OUTAGE` or `TIMEOUT` mode
+- **WHEN** the analysis is requested
+- **THEN** it fails with the provider-unavailable error for that reason within the provider deadline

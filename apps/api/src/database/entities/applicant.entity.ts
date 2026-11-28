@@ -18,6 +18,9 @@ export class Applicant {
   verifiedIncomeCentavos!: bigint | null;
   @Column({ name: 'obligations_centavos', type: 'bigint', transformer: bigintTransformer })
   obligationsCentavos!: bigint;
+  /** Synthetic input for the SIMULATED statement analysis only. */
+  @Column({ name: 'statement_income_centavos', type: 'bigint', nullable: true, transformer: bigintTransformer })
+  statementIncomeCentavos!: bigint | null;
   @Column({ name: 'customer_since', type: 'date', nullable: true }) customerSince!: string | null;
   @Column({ name: 'bureau_file', type: 'text' }) bureauFile!: BureauFile;
   @Column({ name: 'sanctions_flag', default: false }) sanctionsFlag!: boolean;

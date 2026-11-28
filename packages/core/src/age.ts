@@ -24,3 +24,9 @@ export function ageOn(dateOfBirth: string, today: string): number {
   if (tm < bm || (tm === bm && td < bd)) age -= 1;
   return age;
 }
+
+/** isoDate plus n calendar days (YYYY-MM-DD), computed in UTC so time zones never shift it. */
+export function addDays(isoDate: string, n: number): string {
+  const [y, m, d] = parts(isoDate);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
