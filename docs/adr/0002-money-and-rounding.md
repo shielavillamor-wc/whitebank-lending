@@ -1,6 +1,6 @@
 # ADR 0002: Money representation and rounding
 
-- Status: Proposed (awaiting owner sign-off)
+- Status: Accepted (owner sign-off 2026-11-28)
 - Date: 2026-11-28
 
 ## Context

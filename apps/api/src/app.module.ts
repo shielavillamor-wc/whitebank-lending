@@ -4,7 +4,8 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApplicantsController } from './applicants/applicants.controller';
 import { AuthModule } from './auth/auth.module';
-import { CLOCK, SystemClock } from './common/clock';
+import { ApplicationsModule } from './applications/applications.module';
+import { ClockModule } from './common/clock';
 import { validateEnv } from './config/env';
 import { dataSourceOptions } from './database/data-source';
 import { Applicant, LoanProduct } from './database/entities';
@@ -27,8 +28,9 @@ import { ProductsController } from './products/products.controller';
     }),
     TypeOrmModule.forFeature([LoanProduct, Applicant]),
     AuthModule,
+    ClockModule,
+    ApplicationsModule,
   ],
   controllers: [HealthController, ProductsController, ApplicantsController],
-  providers: [{ provide: CLOCK, useClass: SystemClock }],
 })
 export class AppModule {}

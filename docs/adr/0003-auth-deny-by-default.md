@@ -1,6 +1,6 @@
 # ADR 0003: Deny-by-default authorization
 
-- Status: Proposed (awaiting owner sign-off)
+- Status: Accepted (owner sign-off 2026-11-28)
 - Date: 2026-11-28
 
 ## Context

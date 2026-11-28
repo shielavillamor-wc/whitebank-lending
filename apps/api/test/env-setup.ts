@@ -10,3 +10,5 @@ process.env.DATABASE_URL = testUrl;
 process.env.LOGIN_RATE_LIMIT ??= '10000';
 process.env.JWT_SECRET ||= 'e2e-only-signing-key-0123456789abcdef';
 process.env.DEMO_PASSWORD = 'whitebank-demo';
+// Short provider deadline so TIMEOUT scenarios finish quickly (design D9).
+process.env.PROVIDER_TIMEOUT_MS = '200';
