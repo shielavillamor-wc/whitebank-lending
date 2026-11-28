@@ -8,6 +8,8 @@ WhiteBank Lending MVP: a staff web app for one personal loan, from application t
 2. `openspec/changes/<id>/`: proposed behaviour; write it before code.
 3. `docs/adr/`: numbered, testable rules (R1, R2…). Code that breaks an ADR rule is a defect.
 
+Background (reference, not binding): `docs/challenge-brief.md` (deliverables, demo flows, scoring), `docs/roadmap.md` (planned changes, open items), `docs/reference/prototype-notes.md` (prototype rules, wording and UI for later changes).
+
 ## Where code goes
 | Path | Contents |
 |---|---|
