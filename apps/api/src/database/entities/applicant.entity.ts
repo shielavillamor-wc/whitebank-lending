@@ -21,6 +21,8 @@ export class Applicant {
   /** Synthetic input for the SIMULATED statement analysis only. */
   @Column({ name: 'statement_income_centavos', type: 'bigint', nullable: true, transformer: bigintTransformer })
   statementIncomeCentavos!: bigint | null;
+  /** Synthetic, masked payout destination for the SIMULATED disbursement. */
+  @Column({ name: 'disbursement_account', type: 'text', nullable: true }) disbursementAccount!: string | null;
   @Column({ name: 'customer_since', type: 'date', nullable: true }) customerSince!: string | null;
   @Column({ name: 'bureau_file', type: 'text' }) bureauFile!: BureauFile;
   @Column({ name: 'sanctions_flag', default: false }) sanctionsFlag!: boolean;

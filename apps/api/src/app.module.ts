@@ -5,6 +5,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApplicantsController } from './applicants/applicants.controller';
 import { AuthModule } from './auth/auth.module';
 import { ApplicationsModule } from './applications/applications.module';
+import { BookingModule } from './booking/booking.module';
+import { CaseTransactionsModule } from './common/case-transactions';
 import { ClockModule } from './common/clock';
 import { validateEnv } from './config/env';
 import { dataSourceOptions } from './database/data-source';
@@ -30,8 +32,10 @@ import { ReviewModule } from './review/review.module';
     TypeOrmModule.forFeature([LoanProduct, Applicant]),
     AuthModule,
     ClockModule,
+    CaseTransactionsModule,
     ApplicationsModule,
     ReviewModule,
+    BookingModule,
   ],
   controllers: [HealthController, ProductsController, ApplicantsController],
 })

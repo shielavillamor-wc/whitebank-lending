@@ -32,6 +32,9 @@ describe('simulator controls (e2e)', () => {
       { service: 'credit-bureau', provider: 'SimBureau', mode: 'NORMAL', simulated: true },
       { service: 'aml-screening', provider: 'SimAML', mode: 'NORMAL', simulated: true },
       { service: 'statement-analysis', provider: 'SimStatements', mode: 'NORMAL', simulated: true },
+      { service: 'e-signature', provider: 'SimESign', mode: 'NORMAL', simulated: true },
+      { service: 'core-banking', provider: 'SimCore', mode: 'NORMAL', simulated: true },
+      { service: 'disbursement', provider: 'SimPayouts', mode: 'NORMAL', simulated: true },
     ]);
   });
 
@@ -57,7 +60,14 @@ describe('simulator controls (e2e)', () => {
   });
 
   it('returns 404 for an unknown service (scenario "Unknown service")', async () => {
-    expectProblem(await request(http).put('/simulators/core-banking').set(auth(officer)).send({ mode: 'OUTAGE' }), 404);
+    expectProblem(await request(http).put('/simulators/fraud-screening').set(auth(officer)).send({ mode: 'OUTAGE' }), 404);
+  });
+
+  it('rejects a mode the service does not support (scenario "Mode not supported by the service")', async () => {
+    const res = await request(http).put('/simulators/credit-bureau').set(auth(officer)).send({ mode: 'TIMEOUT_AFTER_CREATE' });
+    expectProblem(res, 400);
+    expect(res.body.errors.map((e: { field: string }) => e.field)).toEqual(['mode']);
+    await request(http).put('/simulators/core-banking').set(auth(officer)).send({ mode: 'TIMEOUT_AFTER_CREATE' }).expect(200);
   });
 
   it('requires sign-in (scenario "Controls require sign-in")', async () => {

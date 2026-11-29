@@ -74,6 +74,12 @@ All routes deny by default ([ADR 0003](docs/adr/0003-auth-deny-by-default.md)). 
 | `POST /applications/:id/approval-decision` | ✗ | ✓ | ✗ | ✗ | ✗ | |
 | `GET /applications/:id/review` | ✓ | ✓ | ✗ | ✗ | ✓ | |
 | `GET /review-codes` | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `POST /applications/:id/simulated-acceptance` (demo only) | ✓ | ✗ | ✓ | ✗ | ✗ | |
+| `GET /applications/:id/offer` | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `POST /applications/:id/booking` | ✗ | ✗ | ✓ | ✗ | ✗ | |
+| `POST /applications/:id/booking/approve` | ✗ | ✗ | ✗ | ✓ | ✗ | |
+| `POST /applications/:id/booking/retry` | ✗ | ✗ | ✓ | ✓ | ✗ | |
+| `GET /applications/:id/booking`, `GET /loan-accounts/:accountNumber` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 
 Money is sent as integer-centavo strings (`"15000000"` = ₱150,000.00), and rates as decimal strings ([ADR 0002](docs/adr/0002-money-and-rounding.md)).
 
@@ -177,7 +183,7 @@ F2=$(curl -s "$API/applications?status=REFERRED" -H "Authorization: Bearer $OFFI
 
 # 1. Paolo asks Joel for 3 months of bank statements (due date = today + 3 days)
 post /applications/$F2/info-requests "$OFFICER" '{"items":["BANK_STATEMENTS_3M"],"dueInDays":3}' | jq -c '{status, dueDate, applicationStatus}'
-# → {"status":"OPEN","dueDate":"2026-12-01","applicationStatus":"INFO_REQUESTED"}
+# → {"status":"OPEN","dueDate":"2026-12-02","applicationStatus":"INFO_REQUESTED"}   (run on 2026-11-29)
 
 # 2. SIMULATED: Joel uploads them; the statement analysis verifies ₱54,800 a month
 REQ=$(curl -s $API/applications/$F2/review -H "Authorization: Bearer $OFFICER" | jq -r '.infoRequests[-1].id')
@@ -203,13 +209,87 @@ post /applications/$F2/approval-decision "$RINA" '{"action":"APPROVE","overrideA
 curl -s $API/applications/$F2/activity -H "Authorization: Bearer $OFFICER" | jq -c '.[] | {action, actor: .actor.displayName, fromStatus, toStatus}'
 ```
 
-### Starting over
+## Offer, booking and disbursement
 
-Each applicant can have only one open application per product, so a second run returns 409. To start over, clear the applications (the history tables are append-only but allow `TRUNCATE`), then re-run the seed to restore applicant incomes changed by the statement analysis:
+An `APPROVED` application is turned into a loan in four steps. The API enforces every rule.
+
+| From | Action | To | Who |
+|---|---|---|---|
+| `APPROVED` | Borrower accepts the offer and e-signs the loan agreement, disclosure statement and promissory note (SIMULATED, `POST /applications/:id/simulated-acceptance`) | `DOCUMENTS_SIGNED` | Loan officer or loan operations (demo) |
+| `DOCUMENTS_SIGNED` | Submit the booking (`POST /applications/:id/booking`) | `BOOKING_PENDING_CHECK` | Loan operations (maker) |
+| `BOOKING_PENDING_CHECK` | Check and book (`POST /applications/:id/booking/approve`): the core creates the account and schedule, then the payout sends the net proceeds | `DISBURSED`, or `BOOKED` / `BOOKING_FAILED` on failure | Loan operations supervisor (checker, a different user from the maker) |
+| `BOOKING_FAILED` or `BOOKED` | Retry (`POST /applications/:id/booking/retry`), resuming where it stopped | `DISBURSED` | Loan operations or supervisor |
+
+**Money rules** ([ADR 0002](docs/adr/0002-money-and-rounding.md)):
+- **Approved terms:** the approver's terms for a referred case, or the automated decision's indicative terms for an auto-approved case.
+- **Processing fee:** 2% of the amount, rounded half-up to the whole peso (R5). The borrower receives the **net proceeds**: amount − fee.
+- **Schedule** (R4):
+  - instalment = floor(total ÷ tenor), and the last instalment takes the remainder;
+  - each row's interest = floor(interest ÷ tenor), with the remainder in the last row;
+  - principal = instalment − interest.
+  - The first due date is one month after disbursement, on the same day of the month or the month's last day.
+  - The schedule is built by the (simulated) core. The API refuses to store it unless every column sums exactly to the loan.
+- **Effective interest rate:** the monthly rate at which the instalments' present value equals the net proceeds, annualised: ((1 + m)^12 − 1) × 100.
+
+**Exactly-once booking:**
+- **Keys:** each booking gets two idempotency keys, `bk-…` for the core account and `db-…` for the payout. Both are unique in the database and can never change.
+- **Retries:** a retry reuses them. The core returns the account it already created for a key, and the payout service never pays a key twice.
+- **Concurrency:** every booking action locks the application, so concurrent approvals or retries can't both run.
+
+| | F1 (₱150,000 / 24 months) | F2 (₱120,000 / 36 months) |
+|---|---|---|
+| Fee / net proceeds | ₱3,000.00 / ₱147,000.00 | ₱2,400.00 / ₱117,600.00 |
+| Instalments | 24 × ₱8,050.00 | 35 × ₱5,253.33, last ₱5,253.45 |
+| Effective interest rate | 31.57% a year | 39.83% a year |
+
+**Failure modes** (via `PUT /simulators/:service`):
+- `core-banking` `OUTAGE` or `TIMEOUT` leaves the case `BOOKING_FAILED`.
+- `core-banking` `TIMEOUT_AFTER_CREATE`: the core creates the account but its answer never arrives. The case is `BOOKING_FAILED`, and the retry gets the **same** account back.
+- `disbursement` `OUTAGE` leaves the case `BOOKED` (the account exists, the payout is pending).
+- `e-signature` `OUTAGE` makes the acceptance return 503, and nothing is signed.
+
+### Walkthrough: booking F1, and F2 through a lost core answer
+
+Continue in the same shell after the walkthroughs above, so F1 (APP-1001) and F2 (APP-1002) are both `APPROVED`. Dates below are for a run on 2026-11-29.
 
 ```bash
-psql postgres://whitebank:whitebank@localhost:5432/whitebank_lending \
-  -c "TRUNCATE approval_decision, recommendation, info_request, decision_record, case_activity, loan_application; ALTER SEQUENCE application_reference_seq RESTART WITH 1001"
+MARCO=$(login marco.bautista); ELLA=$(login ella.reyes)
+F1=$(curl -s "$API/applications?status=APPROVED" -H "Authorization: Bearer $MARCO" | jq -r '.[] | select(.applicant.fullName == "Maria Santos") | .id')
+
+# F1: Maria accepts and e-signs (SIMULATED); Marco submits; Ella checks and the loan is booked and paid out
+post /applications/$F1/simulated-acceptance "$MARCO" '{}' | jq -c '{applicationStatus, netProceedsCentavos, instalmentCentavos, effectiveAnnualRatePct, signedBy: .signature.provider}'
+# → {"applicationStatus":"DOCUMENTS_SIGNED","netProceedsCentavos":"14700000","instalmentCentavos":"805000","effectiveAnnualRatePct":"31.57","signedBy":"SimESign"}
+post /applications/$F1/booking "$MARCO" '{}' | jq -c '{applicationStatus, attempts}'
+# → {"applicationStatus":"BOOKING_PENDING_CHECK","attempts":0}
+post /applications/$F1/booking/approve "$MARCO" '{}' | jq -c '{status, detail}'
+# → {"status":403,"detail":"Your role (LOAN_OPERATIONS) is not permitted to perform this action."}
+ACCOUNT=$(post /applications/$F1/booking/approve "$ELLA" '{}' | tee /dev/stderr | jq -r .accountNumber)
+# → {... "applicationStatus":"DISBURSED", "accountNumber":"LN-2026-1201", "payout":{"amountCentavos":"14700000","destination":"Synthetic Savings ••4410","provider":"SimPayouts","simulated":true, ...}}
+curl -s $API/loan-accounts/$ACCOUNT -H "Authorization: Bearer $MARCO" | jq -c '{accountNumber, reconciled, totals, first: .instalments[0], last: .instalments[-1]}'
+# → {"accountNumber":"LN-2026-1201","reconciled":true,"totals":{"principalCentavos":"15000000","interestCentavos":"4320000","totalCentavos":"19320000"},
+#    "first":{"number":1,"dueDate":"2026-12-29",...,"totalCentavos":"805000"},"last":{"number":24,"dueDate":"2028-11-29",...,"totalCentavos":"805000"}}
+
+# F2: the core creates the account but its answer is lost; the retry gets the same account back
+F2=$(curl -s "$API/applications?status=APPROVED" -H "Authorization: Bearer $MARCO" | jq -r '.[] | select(.applicant.fullName == "Joel Reyes") | .id')
+post /applications/$F2/simulated-acceptance "$MARCO" '{}' > /dev/null
+post /applications/$F2/booking "$MARCO" '{}' > /dev/null
+curl -s -X PUT $API/simulators/core-banking -H "Authorization: Bearer $MARCO" -H 'content-type: application/json' -d '{"mode":"TIMEOUT_AFTER_CREATE"}' | jq -c '{service, mode}'
+post /applications/$F2/booking/approve "$ELLA" '{}' | jq -c '{applicationStatus, attempts, accountNumber}'
+# → {"applicationStatus":"BOOKING_FAILED","attempts":1,"accountNumber":null}
+curl -s -X PUT $API/simulators/core-banking -H "Authorization: Bearer $MARCO" -H 'content-type: application/json' -d '{"mode":"NORMAL"}' | jq -c '{service, mode}'
+post /applications/$F2/booking/retry "$MARCO" '{}' | jq -c '{applicationStatus, attempts, accountNumber, payout: .payout.amountCentavos}'
+# → {"applicationStatus":"DISBURSED","attempts":2,"accountNumber":"LN-2026-1202","payout":"11760000"}
+curl -s $API/applications/$F2/activity -H "Authorization: Bearer $MARCO" | jq -c '.[-6:][] | {action, actor: .actor.displayName, fromStatus, toStatus}'
+```
+
+### Starting over
+
+Each applicant can have only one open application per product, so a second run returns 409. To start over, clear the applications and the simulators' stores (the history tables are append-only but allow `TRUNCATE`), then re-run the seed to restore applicant incomes changed by the statement analysis:
+
+```bash
+psql postgres://whitebank:whitebank@localhost:5432/whitebank_lending -c "TRUNCATE repayment_instalment, loan_account, booking, loan_offer, \
+  approval_decision, recommendation, info_request, decision_record, case_activity, loan_application, sim_core_account, sim_payout; \
+  ALTER SEQUENCE application_reference_seq RESTART WITH 1001; ALTER SEQUENCE sim_core_account_seq RESTART WITH 1201"
 pnpm --filter @whitebank/api seed
 ```
 

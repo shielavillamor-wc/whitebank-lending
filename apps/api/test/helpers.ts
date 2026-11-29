@@ -8,7 +8,11 @@ import { SEED_APPLICANTS } from '../src/database/seed-data';
  * so the append-only triggers allow it (design D7); the reference sequence restarts too.
  */
 export async function resetApplications(ds: DataSource): Promise<void> {
-  await ds.query('TRUNCATE approval_decision, recommendation, info_request, decision_record, case_activity, loan_application');
+  await ds.query(
+    'TRUNCATE repayment_instalment, loan_account, booking, loan_offer, approval_decision, recommendation, info_request, ' +
+      'decision_record, case_activity, loan_application, sim_core_account, sim_payout',
+  );
+  await ds.query('ALTER SEQUENCE sim_core_account_seq RESTART WITH 1201');
   await ds.query('ALTER SEQUENCE application_reference_seq RESTART WITH 1001');
   // Review steps change applicant incomes (statement analysis); restore the seeded values.
   for (const a of SEED_APPLICANTS) {
