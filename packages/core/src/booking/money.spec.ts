@@ -78,6 +78,11 @@ describe('effectiveAnnualRate', () => {
     expect(effectiveAnnualRate(11_760_000n, buildSchedule(F2))).toBe('39.83');
   });
 
+  it('fails loudly outside the supported range', () => {
+    expect(() => effectiveAnnualRate(100n, [{ totalCentavos: 1_000n }])).toThrow(/above 20% a month/);
+    expect(() => effectiveAnnualRate(2_000n, [{ totalCentavos: 1_000n }])).toThrow(/exceed the total repaid/);
+  });
+
   it('gives 0.00 when net proceeds equal the total repaid', () => {
     expect(effectiveAnnualRate(1_200n, [{ totalCentavos: 600n }, { totalCentavos: 600n }])).toBe('0.00');
   });

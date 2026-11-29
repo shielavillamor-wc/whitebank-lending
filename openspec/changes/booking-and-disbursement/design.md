@@ -101,6 +101,11 @@ From earlier changes:
   - Either way no duplicate is possible. A test covers the first-attempt case by writing the account at the simulator with the booking's key before the approve.
 - **A schedule that does not reconcile is terminal for that key:** the core keeps returning the same schedule, so every retry fails the same way and the case stays `BOOKING_FAILED`. Fixing it needs a correction at the core, which is out of scope. The real simulator never produces one; only the test fake does.
 - **Payout failure:** keeps the account rows (committed), with status `BOOKED`.
+- **Exact schedule:** besides `reconcile`, the core's rows must equal `buildSchedule` for the offer's terms and the core's `disbursementDate`, row by row. Amounts are parsed with `parseCentavos`; any mismatch or malformed value is a recorded failure.
+- **Store under a savepoint:** the account and instalment inserts run under `SAVEPOINT store_account`; a database error rolls back to it and is recorded as `lastError` with `BOOKING_FAILED`, so an attempt never escapes as a 500.
+- **Payout destination:** `booking.destination_account` is set from the applicant at submission and is immutable (key-change trigger). Payout requests and records use it, never the live applicant row.
+- **E-signature errors:** only `ProviderUnavailableError` maps to 503; any other error surfaces as a 500 so bugs are not reported as outages.
+- **Effective rate range:** `effectiveAnnualRate` throws when the rate is above 20% a month or the net proceeds exceed the total repaid, instead of returning a capped value.
 
 ### D5. Submission
 `POST /applications/:id/booking` (`LOAN_OPERATIONS`), in a locked transaction:
@@ -186,6 +191,7 @@ A second submission sees `BOOKING_PENDING_CHECK` and gets 409 "Already submitted
 
 - **External calls inside a DB transaction hold the row lock for up to `PROVIDER_TIMEOUT_MS`.** That's acceptable for one simulated instance and buys strict serialisation. A real core should use an outbox or job with the same keys.
 - **Concurrent acceptances can leave an unused simulated envelope.** Harmless in the simulator; a real e-signature adapter should take a per-application lock before calling out.
+- **Connection pool under load:** a booking transaction holds one pool connection while the simulator's write needs another. With pool-size concurrent booking actions the simulators can wait for a connection, `withDeadline` fires, and spurious timeouts are recorded (`BOOKING_FAILED`/`BOOKED`). Exactly-once still holds through the keys; only availability degrades. A real adapter (or simulators on their own small pool) removes this.
 - **The fee is a constant**, not product configuration. That's recorded; the product table has no fee column yet.
 - **The offer's instalment amounts are computed at acceptance; the account schedule is computed at disbursement.** Amounts can't differ (same terms), only dates.
 - **`DISBURSED` is not an open status**, so the borrower may apply again immediately. A real bank would apply exposure limits, which are out of scope.

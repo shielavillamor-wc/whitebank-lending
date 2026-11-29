@@ -35,6 +35,10 @@
 
 - [x] 6.1 Add `GET /applications/:id/booking` and `GET /loan-accounts/:accountNumber`. Verify with e2e tests for scenarios "Read the booking and the account", "Nothing booked yet", and the read parts of "Unknown or malformed id on booking actions" and "Booking actions require sign-in", plus 400 for a malformed account number
 
+## 8. Code review fixes
+
+- [x] 8.1 Require the core schedule to equal the ADR 0002 R4 schedule row for row; store the account under a savepoint so storage errors are recorded; pin the payout destination on the booking at submission (immutable); map only provider outages to 503; make the EIR fail outside its range. Verify with e2e tests for scenarios "Schedule that differs from the agreed terms is rejected" and "Destination fixed at submission", a storage-failure test, and unit tests for the EIR range
+
 ## 7. Documentation
 
 - [x] 7.1 Update the README: access matrix rows, the booking and money rules (fee, schedule, EIR, idempotency), and a walkthrough taking F1 and F2 to `DISBURSED` plus the `TIMEOUT_AFTER_CREATE` failure and retry. Verify that it runs as written against a freshly seeded local API with the documented outcomes, and that `pnpm test` and `pnpm build` pass

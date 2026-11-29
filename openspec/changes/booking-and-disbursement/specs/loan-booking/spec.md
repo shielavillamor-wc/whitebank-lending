@@ -85,6 +85,22 @@ The core SHALL create the loan account and its repayment schedule from the offer
 - **WHEN** the booking runs
 - **THEN** no account is stored, the application is `BOOKING_FAILED`, `lastError` says the schedule does not reconcile, and a retry fails the same way
 
+### Requirement: Exact core schedule
+The schedule returned by the core SHALL equal, row for row, the ADR 0002 R4 schedule for the offer's terms and the core's disbursement date (number, due date, principal, interest and total). A schedule that differs, or an account that cannot be stored, fails the attempt with a recorded `lastError` and `BOOKING_FAILED` instead of an error response.
+
+#### Scenario: Schedule that differs from the agreed terms is rejected
+- **GIVEN** the core returns a schedule whose columns sum exactly but whose first two rows split interest differently from ADR 0002 R4
+- **WHEN** the booking runs
+- **THEN** no account is stored, the application is `BOOKING_FAILED`, `lastError` names the first differing row, and a `BOOKING_FAILED` activity entry by `SYSTEM` is written
+
+### Requirement: Fixed payout destination
+The booking SHALL record the payout destination (the applicant's disbursement account) at submission. Every payout attempt pays, and records, that destination; the database rejects changing it.
+
+#### Scenario: Destination fixed at submission
+- **GIVEN** a booking was submitted when Maria Santos' disbursement account was "Synthetic Savings ••4410"
+- **WHEN** her account on file changes before a payout retry
+- **THEN** the retry pays and records "Synthetic Savings ••4410"
+
 ### Requirement: Failure handling and safe retry
 When the core is unavailable or times out, the application SHALL become `BOOKING_FAILED`. When the account was created but the payout failed, it becomes `BOOKED`. Loan operations or a supervisor retries with `POST /applications/:id/booking/retry`, reusing the same keys and resuming where it stopped, so a retry never creates a second account or payout.
 

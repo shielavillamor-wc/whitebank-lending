@@ -48,7 +48,10 @@ describe('loan booking (e2e)', () => {
       const [{ id: marcoId }] = await ds.query(`SELECT id FROM staff_user WHERE username = 'marco.bautista'`);
       expect(res.body.coreIdempotencyKey).toMatch(/^bk-APP-\d{4}-[0-9a-f]{8}$/);
       expect(res.body.disbursementIdempotencyKey).toMatch(/^db-APP-\d{4}-[0-9a-f]{8}$/);
-      expect(res.body).toMatchObject({ attempts: 0, makerId: marcoId, checkerId: null, accountNumber: null, payout: null, applicationStatus: 'BOOKING_PENDING_CHECK' });
+      expect(res.body).toMatchObject({
+        attempts: 0, makerId: marcoId, checkerId: null, accountNumber: null, payout: null,
+        destinationAccount: 'Synthetic Savings ••4410', applicationStatus: 'BOOKING_PENDING_CHECK',
+      });
     });
 
     it('blocks a second submission, sequential or concurrent (scenario "Duplicate submission blocked")', async () => {
@@ -188,7 +191,7 @@ describe('loan booking (e2e)', () => {
       expect(await count('SELECT count(*)::int AS n FROM sim_core_account', [])).toBe(1);
     });
 
-    it('keeps the account on a payout failure, then pays once (scenario "Payout failure then retry")', async () => {
+    it('keeps the account on a payout failure, then pays once (scenarios "Payout failure then retry", "Destination fixed at submission")', async () => {
       const id = await flow.submitted(await flow.f1Approved(ids));
       const { disbursementIdempotencyKey } = await bookingOf(id);
       sim().set('disbursement', 'OUTAGE');
@@ -198,7 +201,10 @@ describe('loan booking (e2e)', () => {
       expect(first.body.lastError).toMatch(/Disbursement unavailable/);
       expect(await count('SELECT count(*)::int AS n FROM loan_account WHERE application_id = $1', [id])).toBe(1);
       sim().reset();
+      // The payout destination was fixed at submission; a later change on the applicant does not move the money.
+      await ds.query(`UPDATE applicant SET disbursement_account = 'Synthetic Savings ••0000' WHERE full_name = 'Maria Santos'`);
       const retry = await flow.retry(id, flow.tokens.ella).expect(200);
+      expect(retry.body.payout.destination).toBe('Synthetic Savings ••4410'); // resetApplications restores the account
       expect(retry.body).toMatchObject({ applicationStatus: 'DISBURSED', accountNumber: first.body.accountNumber });
       expect(await count('SELECT count(*)::int AS n FROM sim_payout WHERE idempotency_key = $1', [disbursementIdempotencyKey])).toBe(1);
       expect(await count('SELECT count(*)::int AS n FROM loan_account WHERE application_id = $1', [id])).toBe(1);

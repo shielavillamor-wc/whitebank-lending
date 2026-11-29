@@ -95,8 +95,8 @@ describe('append-only history and decisions (e2e)', () => {
         [appId, makerId],
       );
       [{ id: bookingId }] = await ds.query(
-        `INSERT INTO booking (application_id, core_idempotency_key, disbursement_idempotency_key, maker_id, account_number)
-         VALUES ($1, 'bk-APP-0002-aaaaaaaa', 'db-APP-0002-aaaaaaaa', $2, $3) RETURNING id`,
+        `INSERT INTO booking (application_id, core_idempotency_key, disbursement_idempotency_key, maker_id, destination_account, account_number)
+         VALUES ($1, 'bk-APP-0002-aaaaaaaa', 'db-APP-0002-aaaaaaaa', $2, 'Synthetic Savings ••6603', $3) RETURNING id`,
         [appId, makerId, account],
       );
       await ds.query(
@@ -124,6 +124,7 @@ describe('append-only history and decisions (e2e)', () => {
       await expect(ds.query(`DELETE FROM repayment_instalment WHERE account_number = $1`, [account])).rejects.toThrow(/append-only/);
       await expect(ds.query(`UPDATE booking SET core_idempotency_key = 'bk-other' WHERE id = $1`, [bookingId])).rejects.toThrow(/immutable/);
       await expect(ds.query(`UPDATE booking SET disbursement_idempotency_key = 'db-other' WHERE id = $1`, [bookingId])).rejects.toThrow(/immutable/);
+      await expect(ds.query(`UPDATE booking SET destination_account = 'elsewhere' WHERE id = $1`, [bookingId])).rejects.toThrow(/immutable/);
       // Other booking columns stay mutable through the booking actions.
       await ds.query(`UPDATE booking SET attempts = attempts + 1 WHERE id = $1`, [bookingId]);
     });

@@ -87,6 +87,8 @@ export function effectiveAnnualRate(netProceeds: bigint, rows: readonly Pick<Sch
   };
   let lo = new D(0);
   let hi = new D('0.2');
+  if (pv(hi).greaterThan(net)) throw new RangeError('Effective rate is above 20% a month; outside the supported range');
+  if (pv(lo).lessThan(net)) throw new RangeError('Net proceeds exceed the total repaid; no non-negative rate exists');
   for (let k = 0; k < 80; k++) {
     const mid = lo.plus(hi).dividedBy(2);
     if (pv(mid).greaterThan(net)) lo = mid;

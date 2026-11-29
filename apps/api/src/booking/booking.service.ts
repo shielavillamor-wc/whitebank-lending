@@ -5,7 +5,7 @@ import { CORE_BANKING, DISBURSEMENT, E_SIGNATURE, ProviderUnavailableError } fro
 import type { CoreBankingPort, DisbursementPort, ESignaturePort, LoanAccountCreated, Payout } from '@whitebank/contracts';
 import {
   ApplicationStatus, approvedTerms, ApprovedTerms, buildSchedule, effectiveAnnualRate, LATE_PAYMENT_PENALTY, LOAN_DOCUMENTS,
-  processingFee, reconcile, Role, ScheduleRow,
+  parseCentavos, processingFee, reconcile, Role, ScheduleRow,
 } from '@whitebank/core';
 import type { Clock } from '@whitebank/core';
 import { randomBytes } from 'node:crypto';
@@ -67,8 +67,9 @@ export class BookingService {
         this.timeout,
         this.esign.provider,
       );
-    } catch {
-      throw new ServiceUnavailableException(ESIGN_DOWN);
+    } catch (e) {
+      if (e instanceof ProviderUnavailableError) throw new ServiceUnavailableException(ESIGN_DOWN);
+      throw e;
     }
 
     return this.cases.locked(applicationId, async (m, locked) => {
@@ -165,6 +166,7 @@ export class BookingService {
             coreIdempotencyKey: key('bk'),
             disbursementIdempotencyKey: key('db'),
             makerId: maker.id,
+            destinationAccount: applicant.disbursementAccount,
             checkerId: null,
             attempts: 0,
             lastError: null,
@@ -225,13 +227,16 @@ export class BookingService {
     const applicant = await m.getRepository(Applicant).findOneByOrFail({ id: app.applicantId });
 
     let to: ApplicationStatus = ApplicationStatus.BOOKING_FAILED;
+    let storeError: string | null = null;
     if (booking.accountNumber === null) {
       const created = await this.createAccount(booking, offer, app, applicant);
       if ('error' in created) {
         booking.lastError = created.error;
         system('BOOKING_FAILED', { error: created.error, coreIdempotencyKey: booking.coreIdempotencyKey, attempt: booking.attempts });
+      } else if ((storeError = await this.tryStoreAccount(m, app, booking, offer, created.account, created.rows)) !== null) {
+        booking.lastError = storeError;
+        system('BOOKING_FAILED', { error: storeError, coreIdempotencyKey: booking.coreIdempotencyKey, attempt: booking.attempts });
       } else {
-        await this.storeAccount(m, app, booking, offer, created.account, created.rows);
         booking.accountNumber = created.account.accountNumber;
         system('LOAN_ACCOUNT_CREATED', {
           accountNumber: created.account.accountNumber,
@@ -245,7 +250,7 @@ export class BookingService {
     }
 
     if (booking.accountNumber !== null && booking.payoutReference === null) {
-      const paid = await this.payOut(booking, offer, applicant);
+      const paid = await this.payOut(booking, offer);
       if ('error' in paid) {
         booking.lastError = paid.error;
         to = ApplicationStatus.BOOKED;
@@ -253,7 +258,7 @@ export class BookingService {
       } else {
         booking.payoutReference = paid.payout.payoutReference;
         booking.payoutAmountCentavos = offer.netProceedsCentavos;
-        booking.payoutDestination = applicant.disbursementAccount;
+        booking.payoutDestination = booking.destinationAccount;
         booking.payoutProvider = paid.payout.provider;
         booking.payoutSimulated = paid.payout.simulated;
         booking.disbursedAt = new Date(paid.payout.disbursedAt);
@@ -310,13 +315,18 @@ export class BookingService {
             : `Core banking unavailable (${reason}). Retry uses the same key ${booking.coreIdempotencyKey}.`,
       };
     }
-    const rows: ScheduleRow[] = account.schedule.map((r) => ({
-      number: r.number,
-      dueDate: r.dueDate,
-      principalCentavos: BigInt(r.principalCentavos),
-      interestCentavos: BigInt(r.interestCentavos),
-      totalCentavos: BigInt(r.totalCentavos),
-    }));
+    let rows: ScheduleRow[];
+    try {
+      rows = account.schedule.map((r) => ({
+        number: r.number,
+        dueDate: r.dueDate,
+        principalCentavos: parseCentavos(r.principalCentavos),
+        interestCentavos: parseCentavos(r.interestCentavos),
+        totalCentavos: parseCentavos(r.totalCentavos),
+      }));
+    } catch {
+      return { error: `Core schedule is malformed (amounts are not integer centavo strings) for key ${booking.coreIdempotencyKey}.` };
+    }
     const check = reconcile(rows, offer.amountCentavos, offer.interestCentavos);
     if (!check.reconciled || rows.length !== offer.tenorMonths) {
       return {
@@ -325,7 +335,45 @@ export class BookingService {
           `total ${check.totalCentavos}; expected ${offer.tenorMonths} rows, ${offer.amountCentavos}, ${offer.interestCentavos}, ${offer.totalRepayableCentavos}.`,
       };
     }
+    // ADR 0002 R4: the core's schedule must be exactly the agreed schedule for its disbursement date.
+    let expected: ScheduleRow[];
+    try {
+      expected = buildSchedule({
+        principal: offer.amountCentavos, interest: offer.interestCentavos, tenor: offer.tenorMonths, disbursementDate: account.disbursementDate,
+      });
+    } catch {
+      return { error: `Core returned an invalid disbursement date "${account.disbursementDate}" for key ${booking.coreIdempotencyKey}.` };
+    }
+    const differs = expected.findIndex(
+      (e, i) =>
+        rows[i].number !== e.number || rows[i].dueDate !== e.dueDate || rows[i].principalCentavos !== e.principalCentavos ||
+        rows[i].interestCentavos !== e.interestCentavos || rows[i].totalCentavos !== e.totalCentavos,
+    );
+    if (differs >= 0) {
+      const g = rows[differs];
+      const e = expected[differs];
+      return {
+        error:
+          `Core schedule does not match the agreed terms (ADR 0002 R4) at row ${e.number}: got ${g.dueDate} ${g.principalCentavos}/${g.interestCentavos}/${g.totalCentavos}, ` +
+          `expected ${e.dueDate} ${e.principalCentavos}/${e.interestCentavos}/${e.totalCentavos}.`,
+      };
+    }
     return { account, rows };
+  }
+
+  /** Stores the account under a savepoint, so a storage failure is recorded instead of escaping. */
+  private async tryStoreAccount(
+    m: EntityManager, app: LoanApplication, booking: Booking, offer: LoanOffer, account: LoanAccountCreated, rows: ScheduleRow[],
+  ): Promise<string | null> {
+    await m.query('SAVEPOINT store_account');
+    try {
+      await this.storeAccount(m, app, booking, offer, account, rows);
+      await m.query('RELEASE SAVEPOINT store_account');
+      return null;
+    } catch (e) {
+      await m.query('ROLLBACK TO SAVEPOINT store_account');
+      return `Could not store core account ${account.accountNumber}: ${e instanceof Error ? e.message : String(e)}. Retry uses the same key ${booking.coreIdempotencyKey}.`;
+    }
   }
 
   private async storeAccount(
@@ -359,14 +407,14 @@ export class BookingService {
     );
   }
 
-  private async payOut(booking: Booking, offer: LoanOffer, applicant: Applicant): Promise<{ payout: Payout } | { error: string }> {
+  private async payOut(booking: Booking, offer: LoanOffer): Promise<{ payout: Payout } | { error: string }> {
     try {
       const payout = await withDeadline(
         this.payouts.disburse({
           idempotencyKey: booking.disbursementIdempotencyKey,
           accountNumber: booking.accountNumber!,
           amountCentavos: offer.netProceedsCentavos.toString(),
-          destinationAccount: applicant.disbursementAccount!,
+          destinationAccount: booking.destinationAccount,
         }),
         this.timeout,
         this.payouts.provider,

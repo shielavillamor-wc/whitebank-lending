@@ -14,11 +14,11 @@ export async function resetApplications(ds: DataSource): Promise<void> {
   );
   await ds.query('ALTER SEQUENCE sim_core_account_seq RESTART WITH 1201');
   await ds.query('ALTER SEQUENCE application_reference_seq RESTART WITH 1001');
-  // Review steps change applicant incomes (statement analysis); restore the seeded values.
+  // Tests change applicant incomes and payout accounts; restore the seeded values.
   for (const a of SEED_APPLICANTS) {
     await ds.query(
-      'UPDATE applicant SET verified_income_centavos = $1, obligations_centavos = $2 WHERE full_name = $3 AND date_of_birth = $4',
-      [a.verifiedIncomeCentavos?.toString() ?? null, a.obligationsCentavos.toString(), a.fullName, a.dateOfBirth],
+      'UPDATE applicant SET verified_income_centavos = $1, obligations_centavos = $2, disbursement_account = $3 WHERE full_name = $4 AND date_of_birth = $5',
+      [a.verifiedIncomeCentavos?.toString() ?? null, a.obligationsCentavos.toString(), a.disbursementAccount, a.fullName, a.dateOfBirth],
     );
   }
 }

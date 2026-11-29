@@ -37,6 +37,7 @@ export function bookingView(b: Booking) {
     coreIdempotencyKey: b.coreIdempotencyKey,
     disbursementIdempotencyKey: b.disbursementIdempotencyKey,
     makerId: b.makerId,
+    destinationAccount: b.destinationAccount,
     checkerId: b.checkerId,
     attempts: b.attempts,
     lastError: b.lastError,

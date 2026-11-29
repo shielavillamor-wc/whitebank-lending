@@ -39,6 +39,8 @@ export class Booking {
   @Column({ name: 'core_idempotency_key', type: 'text' }) coreIdempotencyKey!: string;
   @Column({ name: 'disbursement_idempotency_key', type: 'text' }) disbursementIdempotencyKey!: string;
   @Column({ name: 'maker_id', type: 'uuid' }) makerId!: string;
+  /** Payout destination fixed at submission, so retries always pay and record the same account. */
+  @Column({ name: 'destination_account', type: 'text' }) destinationAccount!: string;
   @Column({ name: 'checker_id', type: 'uuid', nullable: true }) checkerId!: string | null;
   @Column({ type: 'int' }) attempts!: number;
   @Column({ name: 'last_error', type: 'text', nullable: true }) lastError!: string | null;

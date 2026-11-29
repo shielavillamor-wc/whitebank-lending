@@ -53,6 +53,7 @@ export class BookingAndDisbursement1764576000000 implements MigrationInterface {
         core_idempotency_key text NOT NULL UNIQUE,
         disbursement_idempotency_key text NOT NULL UNIQUE,
         maker_id uuid NOT NULL REFERENCES staff_user(id),
+        destination_account text NOT NULL,
         checker_id uuid REFERENCES staff_user(id),
         attempts int NOT NULL DEFAULT 0 CHECK (attempts >= 0),
         last_error text,
@@ -74,7 +75,8 @@ export class BookingAndDisbursement1764576000000 implements MigrationInterface {
           AND (payout_provider IS NULL) = (payout_simulated IS NULL)
           AND (payout_simulated IS NULL) = (disbursed_at IS NULL)
         ),
-        CHECK (payout_reference IS NULL OR account_number IS NOT NULL)
+        CHECK (payout_reference IS NULL OR account_number IS NOT NULL),
+        CHECK (payout_destination IS NULL OR payout_destination = destination_account)
       )`);
     // Keys and the application link never change once issued.
     await q.query(`
@@ -82,7 +84,8 @@ export class BookingAndDisbursement1764576000000 implements MigrationInterface {
       BEGIN
         IF NEW.core_idempotency_key IS DISTINCT FROM OLD.core_idempotency_key
            OR NEW.disbursement_idempotency_key IS DISTINCT FROM OLD.disbursement_idempotency_key
-           OR NEW.application_id IS DISTINCT FROM OLD.application_id THEN
+           OR NEW.application_id IS DISTINCT FROM OLD.application_id
+           OR NEW.destination_account IS DISTINCT FROM OLD.destination_account THEN
           RAISE EXCEPTION 'booking keys are immutable' USING ERRCODE = 'P0001';
         END IF;
         RETURN NEW;
