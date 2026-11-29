@@ -35,8 +35,8 @@
 
 ## 6. CI and documentation
 
-- [ ] 6.1 Add the Playwright job steps to `.github/workflows/ci.yml` (create the e2e database, install Chromium, build, run `pnpm test:ui`). Verify that CI passes on the branch
-- [ ] 6.2 Update the README (running the backoffice, `API_URL`, `TRUST_PROXY`, `TRUSTED_PROXY_HOPS` and the reverse-proxy assumption, creating the e2e database, building the API before the UI tests, the UI tests, a screen-by-screen demo script for the video) and `.env.example`. Verify that `pnpm test`, `pnpm build` and `pnpm test:ui` pass locally
+- [x] 6.1 Add the Playwright job steps to `.github/workflows/ci.yml` (create the e2e database, install Chromium, build, run `pnpm test:ui`). Verify that CI passes on the branch
+- [x] 6.2 Update the README (running the backoffice, `API_URL`, `TRUST_PROXY`, `TRUSTED_PROXY_HOPS` and the reverse-proxy assumption, creating the e2e database, building the API before the UI tests, the UI tests, a screen-by-screen demo script for the video) and `.env.example`. Verify that `pnpm test`, `pnpm build` and `pnpm test:ui` pass locally
 
 ## Workflow follow-up
 
