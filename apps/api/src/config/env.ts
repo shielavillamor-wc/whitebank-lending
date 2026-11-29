@@ -9,6 +9,11 @@ export interface Env {
   PROVIDER_TIMEOUT_MS: number;
   /** Demo-only simulator failure toggles; 'false' turns GET/PUT /simulators off (404). */
   SIMULATOR_CONTROLS_ENABLED: boolean;
+  /**
+   * Express `trust proxy` (for example `loopback` or a hop count). Unset: the connecting address
+   * is the client. Set it only to the backoffice hop, so the sign-in limit applies per person.
+   */
+  TRUST_PROXY: string | number | undefined;
 }
 
 /** Validates process env at startup. JWT_SECRET has no default on purpose (design D3). */
@@ -28,6 +33,13 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (!Number.isInteger(providerTimeout) || providerTimeout <= 0) errors.push('PROVIDER_TIMEOUT_MS must be a positive integer');
   const controls = (str('SIMULATOR_CONTROLS_ENABLED') || 'true').toLowerCase();
   if (controls !== 'true' && controls !== 'false') errors.push('SIMULATOR_CONTROLS_ENABLED must be true or false');
+  const trustRaw = str('TRUST_PROXY');
+  let TRUST_PROXY: string | number | undefined;
+  if (trustRaw) {
+    if (/^\d+$/.test(trustRaw)) TRUST_PROXY = Number(trustRaw);
+    else if (/^(loopback|linklocal|uniquelocal|[0-9a-fA-F.:/]+)(\s*,\s*(loopback|linklocal|uniquelocal|[0-9a-fA-F.:/]+))*$/.test(trustRaw)) TRUST_PROXY = trustRaw;
+    else errors.push('TRUST_PROXY must be a hop count, loopback/linklocal/uniquelocal, or a comma-separated list of addresses/subnets');
+  }
   if (errors.length) throw new Error(`Invalid environment: ${errors.join('; ')}`);
   return {
     DATABASE_URL,
@@ -38,5 +50,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     LOGIN_RATE_LIMIT: loginLimit,
     PROVIDER_TIMEOUT_MS: providerTimeout,
     SIMULATOR_CONTROLS_ENABLED: controls === 'true',
+    TRUST_PROXY,
   };
 }

@@ -33,3 +33,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test
+      # Browser tests (design D10): own database (created by the prepare step), API on 4100, backoffice on 3100.
+      - run: pnpm --filter @whitebank/backoffice exec playwright install --with-deps chromium
+      - run: pnpm test:ui
+        env:
+          E2E_DATABASE_URL: postgres://whitebank:whitebank@localhost:5432/whitebank_lending_e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/backoffice/playwright-report
+            apps/backoffice/test-results
+          retention-days: 7
