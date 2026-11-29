@@ -30,3 +30,16 @@ export function addDays(isoDate: string, n: number): string {
   const [y, m, d] = parts(isoDate);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
+
+/**
+ * isoDate plus n calendar months, always counted from the original day and clamped to the last
+ * day of the target month (Jan 31 + 1 → Feb 28, Jan 31 + 2 → Mar 31).
+ */
+export function addMonths(isoDate: string, n: number): string {
+  const [y, m, d] = parts(isoDate);
+  const monthIndex = m - 1 + n;
+  const ty = y + Math.floor(monthIndex / 12);
+  const tm = ((monthIndex % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(ty, tm, Math.min(d, lastDay))).toISOString().slice(0, 10);
+}

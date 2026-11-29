@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { ProviderUnavailableError, STATEMENT_ANALYSIS } from '@whitebank/contracts';
@@ -9,11 +9,12 @@ import {
 } from '@whitebank/core';
 import type { Clock } from '@whitebank/core';
 import { DataSource, EntityManager } from 'typeorm';
+import { Activity, CaseTransactions } from '../common/case-transactions';
 import { CLOCK } from '../common/clock';
 import { FieldError, ValidationFailedException } from '../common/problem-details';
 import { withDeadline } from '../common/with-deadline';
 import {
-  Applicant, ApprovalDecision, CaseActivity, DecisionRecord, InfoRequest, LoanApplication, LoanProduct, Recommendation,
+  Applicant, ApprovalDecision, DecisionRecord, InfoRequest, LoanApplication, LoanProduct, Recommendation,
   StaffUser, StoredAnalysis,
 } from '../database/entities';
 import { ApprovalDecisionDto, CreateInfoRequestDto, RecommendationDto } from './dto';
@@ -22,12 +23,6 @@ import { approvalView, infoRequestView, recommendationView } from './views';
 export const BORROWER_ROLE = 'BORROWER';
 const SYSTEM_ROLE = 'SYSTEM';
 
-interface Activity {
-  actorId: string | null;
-  actorRole: string;
-  action: string;
-  detail: Record<string, unknown>;
-}
 
 const termsJson = (t: PricedTerms & { amountCentavos: bigint; tenorMonths: number }) => ({
   amountCentavos: t.amountCentavos.toString(),
@@ -48,62 +43,33 @@ export class ReviewService {
     @Inject(STATEMENT_ANALYSIS) private readonly statements: StatementAnalysisPort,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly config: ConfigService,
+    private readonly cases: CaseTransactions,
   ) {}
 
-  // ---------- shared transaction helpers (design D1) ----------
+  // ---------- shared case transaction helpers (design D1, CaseTransactions) ----------
 
   private locked<T>(applicationId: string, work: (m: EntityManager, app: LoanApplication) => Promise<T>): Promise<T> {
-    return this.ds.transaction(async (m) => {
-      const app = await m
-        .getRepository(LoanApplication)
-        .createQueryBuilder('a')
-        .setLock('pessimistic_write')
-        .where('a.id = :id', { id: applicationId })
-        .getOne();
-      if (!app) throw new NotFoundException(`Application ${applicationId} not found`);
-      return work(m, app);
-    });
+    return this.cases.locked(applicationId, work);
   }
 
-  /**
-   * The acting user as stored now, read inside the locked transaction. A role change or
-   * deactivation that lands while the request waits on the lock still stops it (ADR 0003 R2–R4).
-   */
-  private async actingUser(m: EntityManager, user: StaffUser, role: Role): Promise<StaffUser> {
-    const current = await m.getRepository(StaffUser).findOneBy({ id: user.id });
-    if (!current || !current.isActive) throw new UnauthorizedException('Your session is invalid or has expired. Sign in again.');
-    if (current.role !== role) throw new ForbiddenException(`Your role (${current.role}) is not permitted to perform this action.`);
-    return current;
+  private actingUser(m: EntityManager, user: StaffUser, role: Role): Promise<StaffUser> {
+    return this.cases.actingUser(m, user, role);
   }
 
   private requireStatus(app: LoanApplication, expected: ApplicationStatus, what: string): void {
-    if (app.status !== expected) {
-      throw new ConflictException(`Application ${app.reference} is ${app.status}; ${what} is only possible when it is ${expected}.`);
-    }
+    this.cases.requireStatus(app, expected, what);
   }
 
-  /** Conditional status update (second guard behind the lock), version bump and activity entry. */
-  private async transition(m: EntityManager, app: LoanApplication, to: ApplicationStatus, activity: Activity): Promise<void> {
-    const res = await m
-      .createQueryBuilder()
-      .update(LoanApplication)
-      .set({ status: to, version: () => 'version + 1' })
-      .where('id = :id AND status = :from', { id: app.id, from: app.status })
-      .execute();
-    if (res.affected !== 1) throw new ConflictException(`Application ${app.reference} changed while this action ran. Reload and try again.`);
-    await this.log(m, app.id, { ...activity }, app.status, to);
+  private transition(m: EntityManager, app: LoanApplication, to: ApplicationStatus, activity: Activity): Promise<void> {
+    return this.cases.transition(m, app, to, activity);
   }
 
-  private async log(m: EntityManager, applicationId: string, a: Activity, from: string | null, to: string | null) {
-    await m.save(
-      m.create(CaseActivity, { applicationId, actorId: a.actorId, actorRole: a.actorRole, action: a.action, fromStatus: from, toStatus: to, detail: a.detail }),
-    );
+  private log(m: EntityManager, applicationId: string, a: Activity, from: string | null, to: string | null): Promise<void> {
+    return this.cases.log(m, applicationId, a, from, to);
   }
 
-  private async assertApplication(id: string): Promise<LoanApplication> {
-    const app = await this.ds.getRepository(LoanApplication).findOneBy({ id });
-    if (!app) throw new NotFoundException(`Application ${id} not found`);
-    return app;
+  private assertApplication(id: string): Promise<LoanApplication> {
+    return this.cases.assertApplication(id);
   }
 
   // ---------- information request ----------

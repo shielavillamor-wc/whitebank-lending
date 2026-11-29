@@ -5,7 +5,8 @@ import { IsIn } from 'class-validator';
 import { CurrentUser } from '../auth/current-user';
 import { Roles } from '../common/roles.decorator';
 import { StaffUser } from '../database/entities';
-import { isSimulatedService, SIMULATED_SERVICES, SimulatorControl, SIMULATOR_MODES } from './simulator-control.service';
+import { ValidationFailedException } from '../common/problem-details';
+import { allowedModes, isSimulatedService, SIMULATED_SERVICES, SimulatorControl, SIMULATOR_MODES } from './simulator-control.service';
 import type { SimulatorMode } from './simulator-control.service';
 
 export class SetSimulatorModeDto {
@@ -36,6 +37,9 @@ export class SimulatorsController {
   set(@Param('service') service: string, @Body() body: SetSimulatorModeDto, @CurrentUser() user: StaffUser) {
     this.ensureEnabled();
     if (!isSimulatedService(service)) throw new NotFoundException(`Unknown simulator "${service}".`);
+    if (!allowedModes(service).includes(body.mode)) {
+      throw new ValidationFailedException([{ field: 'mode', message: `${service} supports ${allowedModes(service).join(', ')}.` }]);
+    }
     this.control.set(service, body.mode, `${user.username} (${user.role})`);
     return { service, provider: SIMULATED_SERVICES[service], mode: this.control.mode(service), simulated: true };
   }

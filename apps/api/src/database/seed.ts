@@ -27,18 +27,19 @@ export async function seed(ds: DataSource, demoPassword: string): Promise<void> 
       await m.query(
         `INSERT INTO applicant (full_name, date_of_birth, employer, government_id, government_id_last4,
            declared_income_centavos, verified_income_centavos, obligations_centavos, customer_since,
-           bureau_file, sanctions_flag, existing_default, statement_income_centavos)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+           bureau_file, sanctions_flag, existing_default, statement_income_centavos, disbursement_account)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          ON CONFLICT (full_name, date_of_birth) DO UPDATE SET employer = EXCLUDED.employer,
            government_id = EXCLUDED.government_id, government_id_last4 = EXCLUDED.government_id_last4,
            declared_income_centavos = EXCLUDED.declared_income_centavos,
            verified_income_centavos = EXCLUDED.verified_income_centavos,
            obligations_centavos = EXCLUDED.obligations_centavos, customer_since = EXCLUDED.customer_since,
            bureau_file = EXCLUDED.bureau_file, sanctions_flag = EXCLUDED.sanctions_flag,
-           existing_default = EXCLUDED.existing_default, statement_income_centavos = EXCLUDED.statement_income_centavos`,
+           existing_default = EXCLUDED.existing_default, statement_income_centavos = EXCLUDED.statement_income_centavos,
+           disbursement_account = EXCLUDED.disbursement_account`,
         [a.fullName, a.dateOfBirth, a.employer, a.governmentId, a.governmentId.slice(-4),
          s(a.declaredIncomeCentavos), s(a.verifiedIncomeCentavos), s(a.obligationsCentavos), a.customerSince,
-         a.bureauFile, a.sanctionsFlag, a.existingDefault, s(a.statementIncomeCentavos)],
+         a.bureauFile, a.sanctionsFlag, a.existingDefault, s(a.statementIncomeCentavos), a.disbursementAccount],
       );
     }
     for (const p of SEED_PRODUCTS) {

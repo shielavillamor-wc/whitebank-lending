@@ -1,14 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-export const SIMULATOR_MODES = ['NORMAL', 'OUTAGE', 'TIMEOUT'] as const;
+export const SIMULATOR_MODES = ['NORMAL', 'OUTAGE', 'TIMEOUT', 'TIMEOUT_AFTER_CREATE'] as const;
 export type SimulatorMode = (typeof SIMULATOR_MODES)[number];
 
 export const SIMULATED_SERVICES = {
   'credit-bureau': 'SimBureau',
   'aml-screening': 'SimAML',
   'statement-analysis': 'SimStatements',
+  'e-signature': 'SimESign',
+  'core-banking': 'SimCore',
+  disbursement: 'SimPayouts',
 } as const;
 export type SimulatedService = keyof typeof SIMULATED_SERVICES;
+
+/** Modes each service supports; only the core can fail after creating (design D3). */
+export function allowedModes(service: SimulatedService): readonly SimulatorMode[] {
+  return service === 'core-banking' ? SIMULATOR_MODES : ['NORMAL', 'OUTAGE', 'TIMEOUT'];
+}
 
 export function isSimulatedService(s: string): s is SimulatedService {
   return Object.prototype.hasOwnProperty.call(SIMULATED_SERVICES, s);
@@ -39,6 +47,7 @@ export class SimulatorControl {
   }
 
   set(service: SimulatedService, mode: SimulatorMode, actor = 'system'): void {
+    if (!allowedModes(service).includes(mode)) throw new RangeError(`${service} does not support mode ${mode}`);
     const from = this.mode(service);
     this.modes.set(service, mode);
     this.logger.log(`SIMULATED ${service} mode ${from} -> ${mode} by ${actor}`);

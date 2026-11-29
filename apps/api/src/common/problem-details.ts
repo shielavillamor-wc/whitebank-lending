@@ -25,6 +25,7 @@ const SLUGS: Record<number, [string, string]> = {
   422: ['unprocessable', 'Unprocessable request'],
   429: ['too-many-requests', 'Too many requests'],
   500: ['internal-error', 'Internal server error'],
+  503: ['service-unavailable', 'Service unavailable'],
 };
 const TYPE_BASE = 'https://whitebank.local/problems/';
 

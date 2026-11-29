@@ -66,7 +66,7 @@ The system MUST reject an application whose amount or tenor is outside the produ
 - **THEN** the response is 400 with an error for field `applicantId` or `productCode` respectively
 
 ### Requirement: Duplicate application protection
-The system MUST NOT allow a second open application (status `SUBMITTED`, `APPROVED`, `REFERRED`, `INFO_REQUESTED` or `PENDING_APPROVAL`) for the same applicant and product. This MUST hold under concurrent requests. A declined application does not block a new one.
+The system MUST NOT allow a second open application (status `SUBMITTED`, `APPROVED`, `REFERRED`, `INFO_REQUESTED`, `PENDING_APPROVAL`, `DOCUMENTS_SIGNED`, `BOOKING_PENDING_CHECK`, `BOOKING_FAILED` or `BOOKED`) for the same applicant and product. This MUST hold under concurrent requests. A declined or disbursed application does not block a new one.
 
 #### Scenario: Second open application rejected
 - **GIVEN** Maria Santos has an open `PL` application `APP-nnnn`
@@ -86,6 +86,16 @@ The system MUST NOT allow a second open application (status `SUBMITTED`, `APPROV
 - **GIVEN** Joel Reyes' `PL` application is `INFO_REQUESTED` or `PENDING_APPROVAL`
 - **WHEN** an officer posts another `PL` application for Joel Reyes
 - **THEN** the response is 409 and no application is created
+
+#### Scenario: Booking in progress still blocks
+- **GIVEN** Maria Santos' `PL` application is `DOCUMENTS_SIGNED`, `BOOKING_PENDING_CHECK`, `BOOKING_FAILED` or `BOOKED`
+- **WHEN** an officer posts another `PL` application for Maria Santos
+- **THEN** the response is 409 and no application is created
+
+#### Scenario: Disbursed application does not block
+- **GIVEN** Maria Santos' `PL` application is `DISBURSED`
+- **WHEN** an officer posts a new `PL` application for Maria Santos
+- **THEN** the application is created
 
 ### Requirement: Application persistence and reads
 Application data and status SHALL stay the same across reads. `GET /applications` (optionally filtered by `status`) and `GET /applications/:id` are available to every staff role and return the application view, with money as integer strings and no government ID.

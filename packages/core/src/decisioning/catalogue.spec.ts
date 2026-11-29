@@ -23,8 +23,14 @@ describe('reason-code catalogue', () => {
 
 describe('statuses and constants', () => {
   it('defines the statuses and which are open', () => {
-    expect(APPLICATION_STATUSES).toEqual(['SUBMITTED', 'APPROVED', 'REFERRED', 'DECLINED', 'INFO_REQUESTED', 'PENDING_APPROVAL']);
-    expect(OPEN_APPLICATION_STATUSES).toEqual(['SUBMITTED', 'APPROVED', 'REFERRED', 'INFO_REQUESTED', 'PENDING_APPROVAL']);
+    expect(APPLICATION_STATUSES).toEqual([
+      'SUBMITTED', 'APPROVED', 'REFERRED', 'DECLINED', 'INFO_REQUESTED', 'PENDING_APPROVAL',
+      'DOCUMENTS_SIGNED', 'BOOKING_PENDING_CHECK', 'BOOKING_FAILED', 'BOOKED', 'DISBURSED',
+    ]);
+    expect(OPEN_APPLICATION_STATUSES).toEqual([
+      'SUBMITTED', 'APPROVED', 'REFERRED', 'INFO_REQUESTED', 'PENDING_APPROVAL',
+      'DOCUMENTS_SIGNED', 'BOOKING_PENDING_CHECK', 'BOOKING_FAILED', 'BOOKED',
+    ]);
     expect(CONSENT_TERMS_VERSION).toBe('v3.2');
   });
 });

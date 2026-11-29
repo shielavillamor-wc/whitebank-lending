@@ -3,6 +3,7 @@ import { Repository } from 'typeorm';
 import { Applicant } from '../database/entities';
 import { SimAml } from './sim-aml';
 import { SimBureau } from './sim-bureau';
+import { SimESign } from './sim-esign';
 import { SimStatements } from './sim-statements';
 import { SimulatorControl } from './simulator-control.service';
 import { withDeadline } from '../common/with-deadline';
@@ -72,6 +73,9 @@ describe('simulated providers', () => {
       { service: 'credit-bureau', provider: 'SimBureau', mode: 'NORMAL', simulated: true },
       { service: 'aml-screening', provider: 'SimAML', mode: 'TIMEOUT', simulated: true },
       { service: 'statement-analysis', provider: 'SimStatements', mode: 'NORMAL', simulated: true },
+      { service: 'e-signature', provider: 'SimESign', mode: 'NORMAL', simulated: true },
+      { service: 'core-banking', provider: 'SimCore', mode: 'NORMAL', simulated: true },
+      { service: 'disbursement', provider: 'SimPayouts', mode: 'NORMAL', simulated: true },
     ]);
     control.reset();
     expect(control.mode('aml-screening')).toBe('NORMAL');
@@ -95,6 +99,22 @@ describe('simulated providers', () => {
     const started = Date.now();
     await expect(withDeadline(stmts.analyse({ applicantId: 'a-joel', fullName: 'Joel Reyes' }), 50, 'SimStatements')).rejects.toMatchObject({ reason: 'TIMEOUT' });
     expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('signs a document package (scenario "Simulated e-signature")', async () => {
+    const esign = new SimESign(control, 50);
+    const r = await esign.signPackage({ applicationReference: 'APP-1001', signerName: 'Maria Santos', documents: ['LOAN_AGREEMENT', 'DISCLOSURE_STATEMENT', 'PROMISSORY_NOTE'] });
+    expect(r).toMatchObject({ provider: 'SimESign', simulated: true });
+    expect(r.envelopeReference).toMatch(/^ENV-[0-9A-F]{8}$/);
+    expect(Number.isNaN(Date.parse(r.signedAt))).toBe(false);
+    control.set('e-signature', 'OUTAGE');
+    await expect(esign.signPackage({ applicationReference: 'APP-1001', signerName: 'x', documents: ['LOAN_AGREEMENT'] })).rejects.toMatchObject({ reason: 'OUTAGE' });
+  });
+
+  it('allows TIMEOUT_AFTER_CREATE only on the core', () => {
+    expect(() => control.set('credit-bureau', 'TIMEOUT_AFTER_CREATE')).toThrow(RangeError);
+    control.set('core-banking', 'TIMEOUT_AFTER_CREATE');
+    expect(control.mode('core-banking')).toBe('TIMEOUT_AFTER_CREATE');
   });
 
   it('withDeadline passes through a fast result', async () => {

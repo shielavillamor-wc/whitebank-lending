@@ -6,6 +6,11 @@ export enum ApplicationStatus {
   DECLINED = 'DECLINED',
   INFO_REQUESTED = 'INFO_REQUESTED',
   PENDING_APPROVAL = 'PENDING_APPROVAL',
+  DOCUMENTS_SIGNED = 'DOCUMENTS_SIGNED',
+  BOOKING_PENDING_CHECK = 'BOOKING_PENDING_CHECK',
+  BOOKING_FAILED = 'BOOKING_FAILED',
+  BOOKED = 'BOOKED',
+  DISBURSED = 'DISBURSED',
 }
 export const APPLICATION_STATUSES: readonly ApplicationStatus[] = Object.values(ApplicationStatus);
 
@@ -16,6 +21,10 @@ export const OPEN_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
   ApplicationStatus.REFERRED,
   ApplicationStatus.INFO_REQUESTED,
   ApplicationStatus.PENDING_APPROVAL,
+  ApplicationStatus.DOCUMENTS_SIGNED,
+  ApplicationStatus.BOOKING_PENDING_CHECK,
+  ApplicationStatus.BOOKING_FAILED,
+  ApplicationStatus.BOOKED,
 ];
 
 /** Terms version the three consents are captured against, until terms management exists (design D5a). */
