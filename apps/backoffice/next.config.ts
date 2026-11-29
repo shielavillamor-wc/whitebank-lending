@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Shared money and domain helpers (CommonJS workspace package).
+  transpilePackages: ["@whitebank/core"],
   turbopack: {
     rules: {
       "*.css": {

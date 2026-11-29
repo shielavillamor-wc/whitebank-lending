@@ -10,7 +10,8 @@
     "dev": "turbo run dev",
     "test": "turbo run test",
     "lint": "turbo run lint",
-    "db:up": "docker compose up -d db"
+    "db:up": "docker compose up -d db",
+    "test:ui": "pnpm --filter @whitebank/backoffice test:ui"
   },
   "devDependencies": {
     "@fission-ai/openspec": "^2.2.0",

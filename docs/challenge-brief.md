@@ -33,7 +33,7 @@ Challenge requirement areas (cited as "Req x.y" in OpenSpec proposals):
 - **Failure case:** a bureau outage routes the case to manual review instead of declining it, and a core banking timeout on booking is retried with the same idempotency key without creating a second account.
 
 ## Deliverables
-1. The app **deployed to the challenge dev environment**, plus the GitHub repo link. A working deployment is part of the "Submission quality and consistency" score.
+1. The app **deployed to the challenge dev environment**, plus the GitHub repo link. A working deployment is part of the "Submission quality and consistency" score. **Update 2026-11-29:** the organisers confirmed there is no dev environment, so reviewers will run the app from the repository (instructions in the README).
 2. **Design notes**, 4–6 pages.
 3. **AI evidence**, at most 500 words plus a diagram.
 4. **Video**, at most 10 minutes, showing F1, F2, a failure case, and the decision record, loan account and history.

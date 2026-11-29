@@ -24,6 +24,14 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, SIMULATOR_CONTROLS_ENABLED: 'maybe' })).toThrow(/SIMULATOR_CONTROLS_ENABLED/);
   });
 
+  it('parses TRUST_PROXY and rejects nonsense', () => {
+    expect(validateEnv(base).TRUST_PROXY).toBeUndefined();
+    expect(validateEnv({ ...base, TRUST_PROXY: 'loopback' }).TRUST_PROXY).toBe('loopback');
+    expect(validateEnv({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(validateEnv({ ...base, TRUST_PROXY: '10.0.0.0/8, loopback' }).TRUST_PROXY).toBe('10.0.0.0/8, loopback');
+    expect(() => validateEnv({ ...base, TRUST_PROXY: 'everyone!' })).toThrow(/TRUST_PROXY/);
+  });
+
   it('splits CORS_ORIGIN into a list', () => {
     expect(validateEnv({ ...base, CORS_ORIGIN: 'https://a.test, https://b.test' }).CORS_ORIGINS).toEqual(['https://a.test', 'https://b.test']);
   });

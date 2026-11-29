@@ -1,6 +1,6 @@
 import { Body, Controller, Get, NotFoundException, Param, Put } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ALL_ROLES } from '@whitebank/core';
+import { ALL_ROLES, Role } from '@whitebank/core';
 import { IsIn } from 'class-validator';
 import { CurrentUser } from '../auth/current-user';
 import { Roles } from '../common/roles.decorator';
@@ -33,7 +33,9 @@ export class SimulatorsController {
     return this.control.list();
   }
 
+  /** Compliance is read-only (owner decision): it can list modes but not change them. */
   @Put(':service')
+  @Roles(Role.LOAN_OFFICER, Role.APPROVER, Role.LOAN_OPERATIONS, Role.LOAN_OPS_SUPERVISOR)
   set(@Param('service') service: string, @Body() body: SetSimulatorModeDto, @CurrentUser() user: StaffUser) {
     this.ensureEnabled();
     if (!isSimulatedService(service)) throw new NotFoundException(`Unknown simulator "${service}".`);

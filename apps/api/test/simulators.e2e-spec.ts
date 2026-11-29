@@ -70,6 +70,15 @@ describe('simulator controls (e2e)', () => {
     await request(http).put('/simulators/core-banking').set(auth(officer)).send({ mode: 'TIMEOUT_AFTER_CREATE' }).expect(200);
   });
 
+  it('lets compliance list but not change modes (scenario "Compliance cannot change a simulator")', async () => {
+    const diane = await tokenFor(app, 'diane.yu');
+    const res = await request(http).put('/simulators/credit-bureau').set(auth(diane)).send({ mode: 'OUTAGE' });
+    expectProblem(res, 403);
+    expect(res.body.detail).toBe('Your role (COMPLIANCE) is not permitted to perform this action.');
+    const list = await request(http).get('/simulators').set(auth(diane)).expect(200);
+    expect(list.body[0]).toMatchObject({ service: 'credit-bureau', mode: 'NORMAL' });
+  });
+
   it('requires sign-in (scenario "Controls require sign-in")', async () => {
     expectProblem(await request(http).get('/simulators'), 401);
     expectProblem(await request(http).put('/simulators/credit-bureau').send({ mode: 'OUTAGE' }), 401);

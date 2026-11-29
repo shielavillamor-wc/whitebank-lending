@@ -18,7 +18,7 @@ cp .env.example apps/api/.env      # then set JWT_SECRET: openssl rand -hex 32
 pnpm db:up                         # Postgres 16 in Docker (skip if you run Postgres locally)
 pnpm --filter @whitebank/api migration:run
 pnpm --filter @whitebank/api seed
-pnpm dev                           # api :4000, backoffice :3000
+pnpm dev                           # api :4000, backoffice :3000 → open http://localhost:3000
 ```
 
 Using a local Postgres instead of Docker:
@@ -29,9 +29,16 @@ createdb -O whitebank whitebank_lending && createdb -O whitebank whitebank_lendi
 
 ### Tests
 ```bash
-pnpm test        # unit tests + API e2e tests (needs Postgres)
+pnpm test        # unit tests (core, API, backoffice) + API e2e tests (needs Postgres)
+pnpm build && pnpm test:ui    # browser tests of the staff UI (Playwright)
 ```
-API e2e tests run against `TEST_DATABASE_URL`. Each run drops, migrates and seeds that database, and pins "today" to 2026-11-28.
+- **API e2e tests** run against `TEST_DATABASE_URL`. Each run drops, migrates and seeds that database, and pins "today" to 2026-11-28.
+- **UI browser tests** (`pnpm test:ui`) drive the real backoffice and API through F1, F2 and the core failure-and-retry case.
+  - They run on their **own** database, `whitebank_lending_e2e` (`E2E_DATABASE_URL`). It is created if missing, then dropped and re-seeded on every run. The setup refuses any database whose name doesn't end in `_e2e`, so it can't touch your dev data.
+  - They start the API on 4100 and the backoffice on 3100, from the **built** apps, so run `pnpm build` first.
+  - The `whitebank` role needs `CREATEDB` (the local setup below grants it), or create the database yourself with `createdb -O whitebank whitebank_lending_e2e`.
+  - **Browser:** `pnpm --filter @whitebank/backoffice exec playwright install chromium` downloads Chromium. To use an installed Google Chrome instead, run `PLAYWRIGHT_CHANNEL=chrome pnpm test:ui`.
+  - They use the real clock, so they assert facts that don't depend on the date. The exact scores are pinned in the API tests.
 
 ## Demo sign-in
 
@@ -67,7 +74,8 @@ All routes deny by default ([ADR 0003](docs/adr/0003-auth-deny-by-default.md)). 
 | `POST /applications/:id/decision` (retry a stuck decision) | ✓ | ✗ | ✗ | ✗ | ✗ | |
 | `GET /decision-records/:id/replay` | ✓ | ✓ | ✗ | ✗ | ✓ | |
 | `GET /reason-codes` | ✓ | ✓ | ✓ | ✓ | ✓ | |
-| `GET /simulators`, `PUT /simulators/:service` (demo only) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `GET /simulators` (demo only) | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| `PUT /simulators/:service` (demo only) | ✓ | ✓ | ✓ | ✓ | ✗ | |
 | `POST /applications/:id/info-requests` | ✓ | ✗ | ✗ | ✗ | ✗ | |
 | `POST /applications/:id/info-requests/:requestId/simulated-upload` (demo only) | ✓ | ✗ | ✗ | ✗ | ✗ | |
 | `POST /applications/:id/recommendation` | ✓ | ✗ | ✗ | ✗ | ✗ | |
@@ -293,6 +301,45 @@ psql postgres://whitebank:whitebank@localhost:5432/whitebank_lending -c "TRUNCAT
 pnpm --filter @whitebank/api seed
 ```
 
+## Staff UI (backoffice)
+
+Open http://localhost:3000 and sign in with a demo account (password `whitebank-demo`).
+
+| Screen | What it shows |
+|---|---|
+| **Work queue** | The cases waiting on your role: officer referrals and info requests, approvals, ready-to-sign and booking work, checks. Compliance sees everything, read-only. |
+| **Applications** | Every case with a status filter. |
+| **New application** (officer) | Capture with product limits and the three consents. The automated decision runs on submit. |
+| **Case** | Header and stage bar, outcome banner, **decision record** (score, grade, PD, rules, reason codes, versions, SIMULATED inputs, **Replay**), referral review, offer and disclosure, booking (keys, attempts, last error, payout), **activity history**, and a **next action** panel with only the actions your role can take in this status. |
+| **Loan account** | The schedule, the totals, and a **Reconciled** badge from the API. |
+| **Simulators** | Demo failure toggles for the six SIMULATED services. Compliance sees them read-only. |
+
+**How it's built:**
+- **Calls:** the browser never calls the API. Pages read through the Next.js server, and every change is a Server Action that forwards the session token, kept in an **httpOnly cookie**.
+- **Errors:** API refusals (RFC 9457) are shown exactly as returned.
+- **Permissions:** the UI hides actions a role can't take, but the API is the control.
+- **Money:** amounts are entered and shown in pesos using the shared bigint helpers; there is no floating point anywhere.
+- **Layout:** responsive, with the sidebar becoming a menu below 860 px.
+
+### Demo script (video)
+
+1. **F1, auto-approve.**
+   1. Sign in as `paolo.tan` and open **New application**: Maria Santos, ₱150,000, 24 months, all consents. The case opens **APPROVED**, grade A.
+   2. Open the **decision record** and press **Replay decision** ("Replay matches the stored decision").
+2. **F2, referral.**
+   1. Paolo captures Joel Reyes, ₱200,000, 36 months. It is **REFERRED** with R01 and R06.
+   2. **Request information** (bank statements), then **Simulate borrower upload**. Verified income becomes ₱54,800.00.
+   3. **Recommend** a counter-offer of ₱120,000 over 36 months, reason O06, with a rationale.
+   4. Sign in as `rina.aquino`. The case shows **Override above threshold**. Tick **I am the required second approval** and **Approve**.
+3. **Booking.**
+   1. As `marco.bautista`, **Simulate offer acceptance and e-signature**, then **Submit booking for checker** on F1.
+   2. As `ella.reyes`, **Approve booking**. The case is **DISBURSED**: ₱147,000.00 paid to Synthetic Savings ••4410 (SIMULATED).
+   3. Open the **loan account**: 24 × ₱8,050.00, totals ₱193,200.00, **Reconciled**.
+4. **Failure case.**
+   1. On **Simulators**, set `core-banking` to `TIMEOUT_AFTER_CREATE`. Accept, submit and approve F2's booking. It ends **BOOKING_FAILED** at attempt 1, with the last error shown.
+   2. Set the core back to `NORMAL`. As Marco, press **Retry booking**. The case is **DISBURSED** at attempt 2 with the **same core key**, and there is no duplicate account.
+5. **History.** Show the case's **activity history**: every step with who, role, before and after status, and the SIMULATED borrower steps.
+
 ## Environment
 
 | Variable | Required | Default | Purpose |
@@ -306,6 +353,10 @@ pnpm --filter @whitebank/api seed
 | `LOGIN_RATE_LIMIT` | no | `10` | Sign-in attempts allowed per client IP per minute (then 429) |
 | `PROVIDER_TIMEOUT_MS` | no | `2000` | Deadline for each simulated bureau or AML call; slower calls count as `TIMEOUT` |
 | `SIMULATOR_CONTROLS_ENABLED` | no | `true` | Demo-only failure toggles (`GET/PUT /simulators`). Set `false` to turn them off (404) |
+| `TRUST_PROXY` | no | unset | API: Express `trust proxy`. Set it **only** to the backoffice hop (for example `loopback`), so the sign-in limit counts per client IP from `X-Forwarded-For` |
+| `API_URL` | no | `http://localhost:4000` | Backoffice (server-only): where the backoffice server reaches the API |
+| `TRUSTED_PROXY_HOPS` | no | `0` | Backoffice: how many reverse proxies in front of it append the real client address. With `0`, nothing is forwarded and staff share one sign-in limit. Per-person limits need a proxy that sets `X-Forwarded-For`, plus this set to match. A browser-supplied header is never trusted |
+| `E2E_DATABASE_URL` | for `test:ui` | `…/whitebank_lending_e2e` | Database the UI browser tests create and reset (must end in `_e2e`) |
 
 ## Repo layout
 See [AGENTS.md](AGENTS.md). Design notes live in `docs/design/` and ADRs in `docs/adr/`.
