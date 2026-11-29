@@ -11,12 +11,12 @@ Deadline: **Tue 1 Dec 2026, 12:00 noon (PH)**. See [challenge-brief.md](challeng
 | 3 | `referral-review-and-approval` | Request info, simulated upload and statement analysis, officer recommendation with override reason codes, approver decision within authority, maker-checker (Req 4) | Applied, reviewed, archived; PR open |
 | 4 | `booking-and-disbursement` | Simulated offer acceptance and e-signature, booking maker-checker, simulated core with a reconciled schedule, simulated payout, idempotent keys, failure and retry (Req 5, 6) | Applied, reviewed, archived; PR open |
 | 5 | `backoffice-ui` | Next.js staff app for F1, F2 and the failure case; responsive; SIMULATED labels; Playwright tests | Applied; in review |
-| 6 | Submission | Deploy to the dev environment, design notes, AI evidence, video | Not started |
+| 6 | Submission | Reviewer run instructions (no dev environment exists), design notes, AI evidence, video | Not started |
 
 **Priority:** get F1 and F2 working end to end before polishing anything.
 
 ## Open items for the owner
-- [ ] **Dev environment:** pending; the challenge organisers will send it. None of the four source documents describes it.
+- [x] **Dev environment:** the organisers confirmed (2026-11-29) that there is **no dev environment**. The "working deployment in the dev environment" deliverable is replaced by how reviewers run the app (to decide: see the submission change).
 - [x] **ADR sign-off:** [ADR 0002](adr/0002-money-and-rounding.md) and [ADR 0003](adr/0003-auth-deny-by-default.md) accepted 2026-11-28. ADR 0004 accepted 2026-11-28.
 - [ ] **Reviewer access:** the GitHub repo is private. Before the deadline, make it public or add the WhiteBank and AI'm Ready reviewers.
 - [ ] **Manual test:** run the manual test step for each change before its PR is merged.

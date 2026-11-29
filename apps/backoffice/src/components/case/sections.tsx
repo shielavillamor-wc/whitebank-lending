@@ -250,9 +250,10 @@ export function BookingSection({ booking }: { booking: Booking }) {
       {booking.accountNumber && (
         <p className="mt-3 text-sm">
           Loan account{" "}
-          <Link href={`/loan-accounts/${booking.accountNumber}`} className="font-mono font-semibold text-blue-700 hover:underline" data-testid="account-link">
+          <Link href={`/loan-accounts/${encodeURIComponent(booking.accountNumber)}`} className="font-mono font-semibold text-blue-700 hover:underline" data-testid="account-link">
             {booking.accountNumber}
-          </Link>
+          </Link>{" "}
+          <SimulatedTag provider="SimCore" />
         </p>
       )}
       {booking.payout && (

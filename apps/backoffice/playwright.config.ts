@@ -33,5 +33,13 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 60_000,
     },
+    {
+      // A backoffice whose API is unreachable (127.0.0.1:9 is the reserved discard port, never listening), for the error-page test.
+      command: "pnpm exec next start -p 3200",
+      env: { API_URL: "http://127.0.0.1:9", TRUSTED_PROXY_HOPS: "0" },
+      url: "http://localhost:3200/login",
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
   ],
 });

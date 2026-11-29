@@ -38,6 +38,10 @@
 - [x] 6.1 Add the Playwright job steps to `.github/workflows/ci.yml` (create the e2e database, install Chromium, build, run `pnpm test:ui`). Verify that CI passes on the branch
 - [x] 6.2 Update the README (running the backoffice, `API_URL`, `TRUST_PROXY`, `TRUSTED_PROXY_HOPS` and the reverse-proxy assumption, creating the e2e database, building the API before the UI tests, the UI tests, a screen-by-screen demo script for the video) and `.env.example`. Verify that `pnpm test`, `pnpm build` and `pnpm test:ui` pass locally
 
+## 7. Code review fixes
+
+- [x] 7.1 Validate client-supplied ids and simulator names in every Server Action, and forward only known body fields; add `error.tsx` at the root (it wraps the signed-in layout, where an unreachable API fails first) and in `(app)`, plus `not-found.tsx`; anchor the proxy matcher; give the cookie a safe lifetime fallback; label the core account link SIMULATED. Verify with Vitest tests showing crafted ids never reach the API, a browser test against a backoffice whose API is unreachable (error page, never a crash page), and that the build and all browser tests pass
+
 ## Workflow follow-up
 
 - Run `/spec-review` and `/wb-code-review` until clean, then archive and confirm that `openspec/specs/backoffice/spec.md` exists.

@@ -14,6 +14,17 @@ export type ActionResult<T = unknown> =
   | { ok: false; detail: string; fieldErrors: Record<string, string> }
   | null;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SIMULATED_SERVICES = new Set(["credit-bureau", "aml-screening", "statement-analysis", "e-signature", "core-banking", "disbursement"]);
+const RECOMMEND_ACTIONS = new Set(["APPROVE", "COUNTER_OFFER", "DECLINE"]);
+
+/** Server Actions are public endpoints: their bound ids come from the client, so check them before building API paths. */
+function invalid(detail: string): ActionResult<never> {
+  return { ok: false, detail, fieldErrors: {} };
+}
+const badId = (...ids: string[]) => ids.some((id) => typeof id !== "string" || !UUID.test(id));
+const BAD_ID = "That case reference is not valid. Reload the page and try again.";
+
 function failure(problem: Problem): ActionResult<never> {
   const fieldErrors: Record<string, string> = {};
   for (const e of problem.errors ?? []) fieldErrors[e.field] ??= e.message;
@@ -21,6 +32,7 @@ function failure(problem: Problem): ActionResult<never> {
 }
 
 async function call<T>(path: string, method: string, body: unknown, applicationId?: string): Promise<ActionResult<T>> {
+  if (applicationId !== undefined && badId(applicationId)) return invalid(BAD_ID);
   const r = await api<T>(path, { method, body });
   if (!r.ok) return failure(r.problem);
   if (applicationId) revalidatePath(`/applications/${applicationId}`);
@@ -39,7 +51,18 @@ export interface CaptureInput {
 }
 
 export async function captureApplication(input: CaptureInput): Promise<ActionResult<Application>> {
-  const r = await api<Application>("/applications", { method: "POST", body: input });
+  const body: CaptureInput = {
+    applicantId: String(input?.applicantId ?? ""),
+    productCode: String(input?.productCode ?? ""),
+    amountCentavos: String(input?.amountCentavos ?? ""),
+    tenorMonths: Number(input?.tenorMonths),
+    consent: {
+      creditCheck: input?.consent?.creditCheck === true,
+      dataProcessing: input?.consent?.dataProcessing === true,
+      termsAccepted: input?.consent?.termsAccepted === true,
+    },
+  };
+  const r = await api<Application>("/applications", { method: "POST", body });
   if (!r.ok) return failure(r.problem);
   revalidatePath("/queue");
   redirect(`/applications/${r.data.id}`);
@@ -50,6 +73,7 @@ export async function retryDecision(applicationId: string, _prev?: ActionResult)
 }
 
 export async function replayDecision(decisionRecordId: string): Promise<ActionResult<Replay>> {
+  if (badId(decisionRecordId)) return invalid(BAD_ID);
   const r = await api<Replay>(`/decision-records/${decisionRecordId}/replay`);
   return r.ok ? { ok: true, data: r.data } : failure(r.problem);
 }
@@ -66,6 +90,7 @@ export async function requestInfo(applicationId: string, _prev: ActionResult, fo
 }
 
 export async function simulateUpload(applicationId: string, requestId: string, _prev: ActionResult): Promise<ActionResult> {
+  if (badId(applicationId, requestId)) return invalid(BAD_ID);
   return call(`/applications/${applicationId}/info-requests/${requestId}/simulated-upload`, "POST", undefined, applicationId);
 }
 
@@ -79,7 +104,17 @@ export interface RecommendInput {
 }
 
 export async function recommend(applicationId: string, input: RecommendInput): Promise<ActionResult> {
-  return call(`/applications/${applicationId}/recommendation`, "POST", input, applicationId);
+  if (!input || !RECOMMEND_ACTIONS.has(input.action)) return invalid("Choose approve, counter-offer or decline.");
+  // Forward only the known fields; the API validates every value.
+  const body: RecommendInput = {
+    action: input.action,
+    rationale: String(input.rationale ?? ""),
+    ...(input.amountCentavos !== undefined ? { amountCentavos: String(input.amountCentavos) } : {}),
+    ...(input.tenorMonths !== undefined ? { tenorMonths: Number(input.tenorMonths) } : {}),
+    ...(input.overrideReason !== undefined ? { overrideReason: String(input.overrideReason) } : {}),
+    ...(input.declineReason !== undefined ? { declineReason: String(input.declineReason) } : {}),
+  };
+  return call(`/applications/${applicationId}/recommendation`, "POST", body, applicationId);
 }
 
 export async function approvalDecision(applicationId: string, _prev: ActionResult, form: FormData): Promise<ActionResult> {
@@ -112,6 +147,7 @@ export async function retryBooking(applicationId: string, _prev: ActionResult): 
 // ---------- simulators ----------
 
 export async function setSimulatorMode(service: string, _prev: ActionResult, form: FormData): Promise<ActionResult> {
+  if (!SIMULATED_SERVICES.has(service)) return invalid("Unknown simulator.");
   const r = await api(`/simulators/${service}`, { method: "PUT", body: { mode: String(form.get("mode") ?? "") } });
   if (!r.ok) return failure(r.problem);
   revalidatePath("/simulators");

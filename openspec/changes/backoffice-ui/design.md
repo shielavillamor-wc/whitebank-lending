@@ -82,6 +82,9 @@
   - The simpler forms (info request, approval decision, booking buttons, simulators) use `<form action>` with `useActionState`.
   - Field errors returned by the API map onto the form fields by `field` name; anything else shows in a form-level alert with the API `detail`.
 
+- **Server Actions are public endpoints:** their bound ids come from the client. Every action checks application, request and decision-record ids against the UUID format, and simulator names against the six known services, before building an API path. It forwards only the known body fields. A bad value returns an error result without calling the API.
+- **Failed reads** show a friendly error page with a retry button, never the bare crash page. `src/app/error.tsx` wraps the signed-in layout (where `getMe` fails first when the API is unreachable); `(app)/error.tsx` handles page-level failures inside the shell. Unknown cases and accounts show `not-found.tsx`.
+
 ### D4. Pages and routes
 
 | Route | Content |
