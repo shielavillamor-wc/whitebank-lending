@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { Api, alertWith, arrange, openCase, resetAll, signIn, signOut, USERS } from "./support";
+import { Api, alertWith, arrange, confirm, openCase, resetAll, signIn, signOut, USERS } from "./support";
 
 test.beforeEach(resetAll);
 
@@ -8,15 +8,18 @@ test('F1 booked end to end (scenario "F1 booked end to end")', async ({ page }) 
   await signIn(page, USERS.marco);
   await openCase(page, f1.id);
   await page.getByRole("button", { name: "Simulate offer acceptance and e-signature" }).click();
+  await confirm(page, "Record acceptance and e-signature?");
   await expect(page.getByTestId("status").first()).toHaveText("DOCUMENTS_SIGNED");
   await expect(page.getByTestId("offer")).toContainText("₱147,000.00");
   await page.getByRole("button", { name: "Submit booking for checker" }).click();
+  await confirm(page, "Submit booking for checker?");
   await expect(page.getByTestId("status").first()).toHaveText("BOOKING_PENDING_CHECK");
   await signOut(page);
 
   await signIn(page, USERS.ella);
   await openCase(page, f1.id);
   await page.getByRole("button", { name: "Approve booking" }).click();
+  await confirm(page, "Approve booking?");
   await expect(page.getByTestId("status").first()).toHaveText("DISBURSED");
   const payout = page.getByTestId("payout");
   await expect(payout).toContainText("₱147,000.00");
@@ -31,6 +34,7 @@ test('Failed action shows the API detail (scenario "Failed action shows the API 
   await signIn(page, USERS.marco);
   await openCase(page, f1.id);
   await page.getByRole("button", { name: "Simulate offer acceptance and e-signature" }).click();
+  await confirm(page, "Record acceptance and e-signature?");
   await expect(alertWith(page, "The e-signature service is unavailable; nothing was signed. Try again.")).toBeVisible();
   await expect(page.getByTestId("status").first()).toHaveText("APPROVED");
 });
@@ -81,6 +85,7 @@ test('Lost core answer and retry (scenario "Lost core answer and retry")', async
   await expect(core.getByTestId("mode")).toHaveText("TIMEOUT_AFTER_CREATE");
   await openCase(page, f2.id);
   await page.getByRole("button", { name: "Approve booking" }).click();
+  await confirm(page, "Approve booking?");
   await expect(page.getByTestId("status").first()).toHaveText("BOOKING_FAILED");
   await expect(page.getByTestId("last-error")).toBeVisible();
   await expect(page.getByTestId("attempts")).toHaveText("1");
@@ -94,6 +99,7 @@ test('Lost core answer and retry (scenario "Lost core answer and retry")', async
   await signIn(page, USERS.marco);
   await openCase(page, f2.id);
   await page.getByRole("button", { name: "Retry booking" }).click();
+  await confirm(page, "Retry booking?");
   await expect(page.getByTestId("status").first()).toHaveText("DISBURSED");
   await expect(page.getByTestId("attempts")).toHaveText("2");
   await expect(page.getByTestId("core-key")).toHaveText(key!);

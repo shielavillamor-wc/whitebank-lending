@@ -67,14 +67,24 @@ export const arrange = {
   async f2Referred() {
     return (await Api.as(USERS.paolo)).capture("Joel Reyes", "20000000", 36);
   },
-  async f2Approved() {
+  /** F2 after the upload: verified income ₱54,800, still REFERRED. */
+  async f2Reviewed() {
     const paolo = await Api.as(USERS.paolo);
     const { id } = await paolo.capture("Joel Reyes", "20000000", 36);
     const req = await paolo.call("POST", `/applications/${id}/info-requests`, { items: ["BANK_STATEMENTS_3M"], dueInDays: 3 });
     await paolo.call("POST", `/applications/${id}/info-requests/${req.id}/simulated-upload`);
-    await paolo.call("POST", `/applications/${id}/recommendation`, {
+    return { id };
+  },
+  /** F2 with the ₱120,000 / 36-month counter-offer (O06, above threshold) waiting for an approver. */
+  async f2PendingApproval() {
+    const { id } = await arrange.f2Reviewed();
+    await (await Api.as(USERS.paolo)).call("POST", `/applications/${id}/recommendation`, {
       action: "COUNTER_OFFER", amountCentavos: "12000000", tenorMonths: 36, overrideReason: "O06", rationale: "Thin file; lower amount keeps repayments affordable.",
     });
+    return { id };
+  },
+  async f2Approved() {
+    const { id } = await arrange.f2PendingApproval();
     await (await Api.as(USERS.rina)).call("POST", `/applications/${id}/approval-decision`, { action: "APPROVE", overrideAcknowledged: true });
     return { id };
   },
@@ -103,6 +113,19 @@ export async function resetAll() {
 export async function signOut(page: Page) {
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
+}
+
+/** The open confirmation dialog with this title (confirm-consequential-actions design D1). */
+export function dialogNamed(page: Page, title: string) {
+  return page.getByRole("dialog", { name: title });
+}
+
+/** Presses Confirm in the confirmation dialog with this title, and waits for it to close. */
+export async function confirm(page: Page, title: string) {
+  const dialog = dialogNamed(page, title);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(dialog).toBeHidden();
 }
 
 export async function openCase(page: Page, id: string) {
