@@ -14,6 +14,8 @@ docker compose up --build
 
 Then open **http://localhost:3000** and sign in with any [demo account](#demo-sign-in), for example `paolo.tan`, password `whitebank-demo`. To see the main flows, follow the [demo script](#demo-script-video).
 
+**Submission documents:** [Product and Technical Design Notes](docs/design/design-notes.md) · [AI-Assisted Development and Verification Evidence](docs/design/ai-evidence.md)
+
 - **What starts:**
   - PostgreSQL 16;
   - the API on 4000 (it applies the migrations and seeds the demo data first);
