@@ -33,7 +33,7 @@
 - **Scores:** the PRD quotes Maria 742 and Joel 612. The prototype's scorecard, which this build implements, gives **746** and **610** for the same inputs. Grades (A, C) and outcomes (approve, refer) are unchanged.
 - **Override base:** an override is measured against the **requested** terms (owner decision).
 - **Above authority:** an approval above the approver's limit is refused (403); there is no committee escalation (owner decision).
-- **Deployment:** there is no dev environment (confirmed by the organisers on 2026-11-29). Reviewers run one command, `docker compose up --build` (ADR 0001 amendment).
+- **Deployment:** there is no dev environment (confirmed by the organisers on 2026-11-29). The same image runs as a hosted demo on Render's free plan (https://whitebank-lending.onrender.com), and reviewers can run it privately with one command, `docker compose up --build` (ADR 0001 amendments).
 
 **Explicit deferrals against the PRD.**
 - **Borrower channel:** no borrower app; acceptance, e-signature and the statement upload are SIMULATED staff steps (`LND-INT-001`, `LND-SS-*`, `LND-WF-007`, `LND-WF-009`).
@@ -164,7 +164,7 @@ Two global guards run on every route: authentication, then roles. A route withou
 **Known limitations.**
 - **Simulated services:** all six external services are SIMULATED, with synthetic data, and there is no borrower channel: acceptance, signing and uploads are SIMULATED staff steps.
 - **Sign-in:** a shared demo password instead of SSO and MFA; a JWT lives up to 8 hours (role changes still apply on the next request). On the Docker stack everyone shares one sign-in limit of 10 attempts a minute.
-- **Hosting:** no hosted environment or TLS; the stack binds to 127.0.0.1 and turns the cookie's `Secure` flag off there only.
+- **Hosting:** the hosted demo is a free-plan instance: it sleeps when idle, all reviewers share its data and simulator modes, and its database expires after Demo Day. The local Docker stack binds to 127.0.0.1 and turns the cookie's `Secure` flag off there only.
 - **Product and workflow:** one product with a constant fee; information-request due dates are recorded, not enforced; simulator modes live in memory; a confirmed action can't be undone.
 
 **Next most valuable improvements.**

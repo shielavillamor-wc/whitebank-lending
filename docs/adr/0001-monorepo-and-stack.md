@@ -23,3 +23,10 @@ The dev environment cannot host a Node API plus Postgres, or a borrower-facing a
 - **Decision:** the working deployment is a reviewer-run stack. `docker compose up --build` at the repo root starts PostgreSQL, the API (migrated and seeded) and the backoffice, with ports bound to `127.0.0.1` only. The README's "For reviewers" section is the entry point.
 - **Rules:** R1–R3 are unchanged.
 - **Reconsider if:** a hosted environment becomes available; then deploy the same image there, with TLS and the session cookie's `Secure` flag on.
+
+## Amendment 2026-12-01: hosted demo on Render (pending owner sign-off)
+- **Status:** Proposed, for the owner to sign off at PR review (change `render-demo`).
+- **Context:** the first amendment's "Reconsider if" applies: reviewers should be able to see the app without installing anything, and the submission form asks for a demo URL.
+- **Decision:** a hosted demo runs on Render's free plan from `render.yaml`. It uses the same image, with one web service running the API and the backoffice (only the backoffice port is public), a free Render Postgres 16 in Singapore, TLS, and the session cookie `Secure`. The Docker stack stays the private, resettable option.
+- **Rules:** R1–R3 are unchanged.
+- **Reconsider if:** WhiteBank provides an environment, or the demo needs isolation per reviewer; then deploy the same image there, or run the Docker stack.
