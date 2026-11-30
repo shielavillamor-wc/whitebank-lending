@@ -7,20 +7,30 @@ Deadline: **Tue 1 Dec 2026, 12:00 noon (PH)**. See [challenge-brief.md](challeng
 | # | Change | Covers | Status |
 |---|---|---|---|
 | 1 | `foundation-auth-and-seed` | Schema, seed data, sign-in, deny-by-default roles, problem+json errors (Req 1.1, 1.2) | Merged (PR #1), archived |
-| 2 | `application-capture-and-decisioning` | Application capture, simulated bureau and AML with failure toggles, knockouts, scorecard, bands, reason codes, immutable decision records with replay, activity history, ADR 0004 (Req 2, 3, 5.4, 6.1, 6.2) | Applied, reviewed, archived; PR open |
-| 3 | `referral-review-and-approval` | Request info, simulated upload and statement analysis, officer recommendation with override reason codes, approver decision within authority, maker-checker (Req 4) | Applied, reviewed, archived; PR open |
-| 4 | `booking-and-disbursement` | Simulated offer acceptance and e-signature, booking maker-checker, simulated core with a reconciled schedule, simulated payout, idempotent keys, failure and retry (Req 5, 6) | Applied, reviewed, archived; PR open |
-| 5 | `backoffice-ui` | Next.js staff app for F1, F2 and the failure case; responsive; SIMULATED labels; Playwright tests | Applied, reviewed, archived; PR open |
-| 6 | Submission | Reviewer run instructions (no dev environment exists), design notes, AI evidence, video | Not started |
+| 2 | `application-capture-and-decisioning` | Capture, simulated bureau and AML with failure toggles, knockouts, scorecard, bands, reason codes, immutable decision records with replay, activity history, ADR 0004 (Req 2, 3, 5.4, 6.1, 6.2) | Merged (PR #2), archived |
+| 3 | `referral-review-and-approval` | Request info, simulated upload and statement analysis, recommendation with override reasons, approver decision within authority, maker-checker (Req 4) | Merged (PR #3), archived |
+| 4 | `booking-and-disbursement` | Simulated acceptance and e-signature, booking maker-checker, simulated core with a reconciled schedule, simulated payout, idempotency keys, failure and retry (Req 5, 6) | Merged (PR #4), archived |
+| 5 | `backoffice-ui` | Next.js staff app for F1, F2 and the failure case; responsive; SIMULATED labels; Playwright tests | Merged (PR #5), archived |
+| 6 | `reviewer-docker` | One-command Docker stack for reviewers (no dev environment exists); ADR 0001 amendment | Merged (PR #6), archived |
+| 7 | `confirm-consequential-actions` | Confirmation dialogs before consequential actions (Engineering Standard 6) | Merged (PR #7), archived |
+| 8 | `submission-docs` | Design notes and AI evidence (deliverables 2 and 3) | Archived; PR open |
 
-**Priority:** get F1 and F2 working end to end before polishing anything.
+## Submission checklist
+
+| Deliverable | Where | Status |
+|---|---|---|
+| 1. Working application and repo link | This repo; reviewers run `docker compose up --build` (README "For reviewers") | Done |
+| 2. Product and Technical Design Notes | [design/design-notes.md](design/design-notes.md) | Written; owner-confirmed (change 8) |
+| 3. AI-Assisted Development and Verification Evidence | [design/ai-evidence.md](design/ai-evidence.md) | Written; owner-confirmed (change 8) |
+| 4. Video walkthrough (≤10 minutes) | Recorded by the owner from the README demo script | **Owner** |
+| Submission form | AI'm Ready Product Engineer Submission Form, all four outputs plus the repo link | **Owner** |
 
 ## Open items for the owner
-- [x] **Dev environment:** the organisers confirmed (2026-11-29) that there is **no dev environment**. The "working deployment in the dev environment" deliverable is replaced by how reviewers run the app (to decide: see the submission change).
-- [x] **ADR sign-off:** [ADR 0002](adr/0002-money-and-rounding.md) and [ADR 0003](adr/0003-auth-deny-by-default.md) accepted 2026-11-28. ADR 0004 accepted 2026-11-28.
-- [ ] **Reviewer access:** the GitHub repo is private. Before the deadline, make it public or add the WhiteBank and AI'm Ready reviewers.
-- [ ] **Manual test:** run the manual test step for each change before its PR is merged.
+- [x] **Dev environment:** none exists (confirmed 2026-11-29). Replaced by the reviewer Docker stack (change 6, ADR 0001 amendment).
+- [x] **ADR sign-off:** ADRs 0002, 0003 and 0004 accepted 2026-11-28; the ADR 0002 amendment 2026-11-29; the ADR 0001 amendment at PR #6.
+- [ ] **Reviewer access:** the GitHub repo is private. Before the deadline, make it public or add the WhiteBank and AI'm Ready reviewers, and check that every submitted link opens for them.
+- [ ] **Video:** record F1, F2, a failure or retry case, and the decision record, loan account and history (README demo script), at most 10 minutes.
+- [ ] **Submit** the form before 12:00 noon on 1 December, and don't change the submitted version afterwards.
 
-## Technical follow-ups
-- **Rate limit behind a proxy:** sign-in is limited to 10 attempts per minute per IP. If the dev environment puts the API behind a reverse proxy, set Express `trust proxy`, or every user will share one limit.
-- **Append-only activity log:** the DB triggers that block `UPDATE` and `DELETE` on `case_activity` and `decision_record` are in change 2, task 2.1.
+## Technical follow-ups (after the challenge)
+See the design notes, section 7: an outbox for core and payout calls, SSO and MFA, and configurable products and rule sets.
