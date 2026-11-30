@@ -342,10 +342,13 @@ Open http://localhost:3000 and sign in with a demo account (password `whitebank-
 - **Calls:** the browser never calls the API. Pages read through the Next.js server, and every change is a Server Action that forwards the session token, kept in an **httpOnly cookie**.
 - **Errors:** API refusals (RFC 9457) are shown exactly as returned.
 - **Permissions:** the UI hides actions a role can't take, but the API is the control.
+- **Confirmation:** every consequential action (recommend, approve, decline or return, the simulated e-signature, submit, approve and retry booking, retry decision) opens a dialog that states its effect with the figures involved; only **Confirm** sends it, and Cancel or Escape sends nothing. Field errors show first, so nothing invalid is ever confirmed. Request information, the simulated upload, capture and the simulator toggles run directly.
 - **Money:** amounts are entered and shown in pesos using the shared bigint helpers; there is no floating point anywhere.
 - **Layout:** responsive, with the sidebar becoming a menu below 860 px.
 
 ### Demo script (video)
+
+Each consequential action below opens a confirmation dialog: read it out, then press **Confirm**.
 
 1. **F1, auto-approve.**
    1. Sign in as `paolo.tan` and open **New application**: Maria Santos, ₱150,000, 24 months, all consents. The case opens **APPROVED**, grade A.
@@ -357,7 +360,7 @@ Open http://localhost:3000 and sign in with a demo account (password `whitebank-
    4. Sign in as `rina.aquino`. The case shows **Override above threshold**. Tick **I am the required second approval** and **Approve**.
 3. **Booking.**
    1. As `marco.bautista`, **Simulate offer acceptance and e-signature**, then **Submit booking for checker** on F1.
-   2. As `ella.reyes`, **Approve booking**. The case is **DISBURSED**: ₱147,000.00 paid to Synthetic Savings ••4410 (SIMULATED).
+   2. As `ella.reyes`, **Approve booking**. The dialog states "pays ₱147,000.00 to Synthetic Savings ••4410 (SIMULATED)"; press **Confirm**. The case is **DISBURSED**: ₱147,000.00 paid to Synthetic Savings ••4410 (SIMULATED).
    3. Open the **loan account**: 24 × ₱8,050.00, totals ₱193,200.00, **Reconciled**.
 4. **Failure case.**
    1. On **Simulators**, set `core-banking` to `TIMEOUT_AFTER_CREATE`. Accept, submit and approve F2's booking. It ends **BOOKING_FAILED** at attempt 1, with the last error shown.

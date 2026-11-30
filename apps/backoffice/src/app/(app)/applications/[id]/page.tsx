@@ -68,6 +68,9 @@ async function CaseView({ params }: { params: PageProps<"/applications/[id]">["p
             product={product}
             openRequestId={openRequest?.id ?? null}
             latestRecommendation={latestRecommendation}
+            requested={{ amountCentavos: app.amountCentavos, tenorMonths: app.tenorMonths }}
+            offer={offer}
+            booking={booking}
           />
           <ActivityTimeline entries={activity} />
         </div>

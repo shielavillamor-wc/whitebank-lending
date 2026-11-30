@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { withDb } from "./db";
-import { Api, alertWith, arrange, openCase, resetAll, signIn, signOut, USERS } from "./support";
+import { Api, alertWith, arrange, confirm, openCase, resetAll, signIn, signOut, USERS } from "./support";
 
 test.beforeEach(resetAll);
 
@@ -98,6 +98,7 @@ test('F2 referral to approval in the UI (scenario "F2 referral to approval in th
   await panel.getByLabel("Override reason (if the terms differ)").selectOption("O06");
   await panel.getByLabel("Rationale").fill("Thin file; a lower amount keeps repayments affordable.");
   await panel.getByRole("button", { name: "Submit recommendation" }).click();
+  await confirm(page, "Submit recommendation?");
   await expect(page.getByTestId("status").first()).toHaveText("PENDING_APPROVAL");
   await signOut(page);
 
@@ -109,6 +110,7 @@ test('F2 referral to approval in the UI (scenario "F2 referral to approval in th
   await expect(ack).toBeVisible();
   await ack.check();
   await approve.getByRole("button", { name: "Approve" }).click();
+  await confirm(page, "Approve this loan?");
   await expect(page.getByTestId("status").first()).toHaveText("APPROVED");
   await expect(page.getByTestId("review-history")).toContainText("₱189,120.00");
 });
