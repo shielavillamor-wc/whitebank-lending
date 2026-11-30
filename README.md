@@ -6,7 +6,17 @@ A staff web app for one personal loan, covering application, automated credit de
 
 ## For reviewers
 
-There is no hosted environment, so the app runs on your machine. The only prerequisite is **Docker** (Docker Desktop or an equivalent).
+### Hosted demo (nothing to install)
+
+Open **https://whitebank-lending.onrender.com** and sign in with any [demo account](#demo-sign-in), for example `paolo.tan`, password `whitebank-demo`. To see the main flows, follow the [demo script](#demo-script-video).
+
+- **First visit:** it runs on Render's free plan, which sleeps after 15 minutes without traffic, so the first page can take about a minute to load.
+- **Shared data:** everyone using the demo sees the same cases, and the simulator switches are global. If a case for the applicant you want is still open, capture another applicant or finish that case first (each applicant can hold one open application). If a simulator was left in a failure mode, set it back to NORMAL on the Simulators page.
+- **Same build:** it runs the same Docker image as the stack below, over HTTPS, with the session cookie `Secure`. All sign-ins share one limit of 30 attempts a minute.
+
+### Run it yourself (private, fresh data)
+
+The only prerequisite is **Docker** (Docker Desktop or an equivalent).
 
 ```bash
 docker compose up --build
@@ -29,6 +39,13 @@ Then open **http://localhost:3000** and sign in with any [demo account](#demo-si
   - all sign-ins come through the UI container, so everyone using one stack shares the sign-in limit of 10 attempts a minute.
 - **Cookie:** the stack serves plain `http://localhost`, so it sets `COOKIE_SECURE=false`. Anywhere behind HTTPS, leave it unset so the session cookie stays `Secure`.
 - **Developers:** `pnpm db:up` starts only the database and uses the same `pgdata` volume. That's harmless, because the seed is idempotent.
+
+### Hosting on Render (owner)
+
+`render.yaml` is a Render blueprint: in the Render dashboard, **New → Blueprint**, then pick this repository. It creates a free Postgres 16 database and one free web service in Singapore, built from the root `Dockerfile`. `scripts/render-start.sh` runs the migrations and the seed, starts the API inside the container, then the UI on Render's port; only the UI is public. Render generates `JWT_SECRET`. Auto-deploy is off, so the submitted version only changes on a manual deploy.
+
+- **Reset the hosted data:** in a `psql` session on the database's external connection string, run `TRUNCATE loan_application, sim_core_account, sim_payout CASCADE; ALTER SEQUENCE application_reference_seq RESTART WITH 1001; ALTER SEQUENCE sim_core_account_seq RESTART WITH 1201;`, then restart the web service, which also resets the simulator modes. Staff users, applicants and the product are kept.
+- **Free-plan limits:** the web service sleeps after 15 minutes idle; the free database expires 30 days after creation.
 
 ## Stack
 pnpm + Turborepo monorepo · NestJS 11 / TypeORM 0.3 / PostgreSQL (`apps/api`) · Next.js 16 / Tailwind 4 / shadcn/ui (`apps/backoffice`).

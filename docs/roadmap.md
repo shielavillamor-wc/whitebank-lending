@@ -14,12 +14,13 @@ Deadline: **Tue 1 Dec 2026, 12:00 noon (PH)**. See [challenge-brief.md](challeng
 | 6 | `reviewer-docker` | One-command Docker stack for reviewers (no dev environment exists); ADR 0001 amendment | Merged (PR #6), archived |
 | 7 | `confirm-consequential-actions` | Confirmation dialogs before consequential actions (Engineering Standard 6) | Merged (PR #7), archived |
 | 8 | `submission-docs` | Design notes and AI evidence (deliverables 2 and 3) | Merged (PR #8), archived |
+| 9 | `render-demo` | Hosted demo on Render's free plan (`render.yaml`, one service for API and UI); ADR 0001 amendment 2 | PR open |
 
 ## Submission checklist
 
 | Deliverable | Where | Status |
 |---|---|---|
-| 1. Working application and repo link | This repo; reviewers run `docker compose up --build` (README "For reviewers") | Done |
+| 1. Working application and repo link | This repo; hosted demo at https://whitebank-lending.onrender.com, or `docker compose up --build` (README "For reviewers") | Done (hosted demo: change 9) |
 | 2. Product and Technical Design Notes | [design/design-notes.md](design/design-notes.md) | Done (PR #8) |
 | 3. AI-Assisted Development and Verification Evidence | [design/ai-evidence.md](design/ai-evidence.md) | Done (PR #8) |
 | 4. Video walkthrough (≤10 minutes) | Recorded by the owner from the README demo script | **Owner** |
