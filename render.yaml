@@ -1,0 +1,41 @@
+# Hosted demo on Render's free plan (render-demo design). In the Render dashboard:
+# New → Blueprint → pick this repository. It creates the database and the web service below.
+# One web service runs both the API and the staff UI (scripts/render-start.sh); only the UI is public.
+databases:
+  - name: whitebank-lending-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+    databaseName: whitebank_lending
+    user: whitebank
+
+services:
+  - type: web
+    name: whitebank-lending
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: sh /app/scripts/render-start.sh
+    healthCheckPath: /login
+    autoDeploy: false
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: whitebank-lending-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_PASSWORD
+        value: whitebank-demo
+      - key: API_PORT
+        value: "4000"
+      - key: API_URL
+        value: http://127.0.0.1:4000
+      - key: PORT
+        value: "10000"
+      - key: LOGIN_RATE_LIMIT
+        value: "30"
+      - key: NODE_ENV
+        value: production
