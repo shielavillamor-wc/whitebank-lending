@@ -16,3 +16,10 @@ One pnpm 9 + Turborepo monorepo: `apps/api` (NestJS 11, TypeORM 0.3, PostgreSQL)
 
 ## Reconsider if
 The dev environment cannot host a Node API plus Postgres, or a borrower-facing app comes into scope.
+
+## Amendment 2026-11-30: no dev environment (pending owner sign-off)
+- **Status:** Proposed, for the owner to sign off at PR review (change `reviewer-docker`).
+- **Context:** the organisers confirmed on 2026-11-29 that no dev environment will be provided, so the Context's "deployed to the provided dev environment" no longer holds.
+- **Decision:** the working deployment is a reviewer-run stack. `docker compose up --build` at the repo root starts PostgreSQL, the API (migrated and seeded) and the backoffice, with ports bound to `127.0.0.1` only. The README's "For reviewers" section is the entry point.
+- **Rules:** R1–R3 are unchanged.
+- **Reconsider if:** a hosted environment becomes available; then deploy the same image there, with TLS and the session cookie's `Secure` flag on.
