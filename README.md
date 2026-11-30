@@ -4,6 +4,30 @@ A staff web app for one personal loan, covering application, automated credit de
 
 > **Simulated services:** the credit bureau, KYC/AML, core banking, e-signature and disbursement are simulations inside this repo. No real providers, money, or personal data are involved. All data is synthetic.
 
+## For reviewers
+
+There is no hosted environment, so the app runs on your machine. The only prerequisite is **Docker** (Docker Desktop or an equivalent).
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:3000** and sign in with any [demo account](#demo-sign-in), for example `paolo.tan`, password `whitebank-demo`. To see the main flows, follow the [demo script](#demo-script-video).
+
+- **What starts:**
+  - PostgreSQL 16;
+  - the API on 4000 (it applies the migrations and seeds the demo data first);
+  - the staff UI on 3000.
+  All three listen on `127.0.0.1` only.
+- **First build:** a few minutes, because it downloads the npm packages and fonts. Later starts take seconds.
+- **Reset to fresh data:** `docker compose down -v`, then `docker compose up --build` again. The demo flows assume fresh data, since each applicant can have only one open application.
+- **Port 5432 already in use** (a local Postgres): `POSTGRES_PORT=5433 docker compose up --build`. Ports 3000 and 4000 must be free.
+- **Sessions:**
+  - the API generates a random signing secret at each start, so restarting the stack signs everyone out (set `JWT_SECRET` to keep sessions);
+  - all sign-ins come through the UI container, so everyone using one stack shares the sign-in limit of 10 attempts a minute.
+- **Cookie:** the stack serves plain `http://localhost`, so it sets `COOKIE_SECURE=false`. Anywhere behind HTTPS, leave it unset so the session cookie stays `Secure`.
+- **Developers:** `pnpm db:up` starts only the database and uses the same `pgdata` volume. That's harmless, because the seed is idempotent.
+
 ## Stack
 pnpm + Turborepo monorepo · NestJS 11 / TypeORM 0.3 / PostgreSQL (`apps/api`) · Next.js 16 / Tailwind 4 / shadcn/ui (`apps/backoffice`).
 
@@ -356,6 +380,8 @@ Open http://localhost:3000 and sign in with a demo account (password `whitebank-
 | `TRUST_PROXY` | no | unset | API: Express `trust proxy`. Set it **only** to the backoffice hop (for example `loopback`), so the sign-in limit counts per client IP from `X-Forwarded-For` |
 | `API_URL` | no | `http://localhost:4000` | Backoffice (server-only): where the backoffice server reaches the API |
 | `TRUSTED_PROXY_HOPS` | no | `0` | Backoffice: how many reverse proxies in front of it append the real client address. With `0`, nothing is forwarded and staff share one sign-in limit. Per-person limits need a proxy that sets `X-Forwarded-For`, plus this set to match. A browser-supplied header is never trusted |
+| `COOKIE_SECURE` | no | unset: on in production | Backoffice: the session cookie's `Secure` flag. Only exactly `false` turns it off (the Docker stack, on plain `http://localhost`); any other value keeps it on |
+| `POSTGRES_PORT` | no | `5432` | Docker Compose only: the host port for the stack's database |
 | `E2E_DATABASE_URL` | for `test:ui` | `…/whitebank_lending_e2e` | Database the UI browser tests create and reset (must end in `_e2e`) |
 
 ## Repo layout

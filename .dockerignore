@@ -1,0 +1,12 @@
+# Keep local artefacts and secrets out of the image (reviewer-docker design D1).
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/playwright-report
+**/test-results
+**/blob-report
+.git
+**/.env*
+!.env.example

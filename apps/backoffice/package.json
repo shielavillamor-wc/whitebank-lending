@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "test:docker": "playwright test -c playwright.docker.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",

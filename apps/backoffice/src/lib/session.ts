@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { cookieSecure } from "./cookie-secure";
 
 /** httpOnly session cookie holding the API token; the browser can never read it (design D1). */
 export const SESSION_COOKIE = "wb_session";
@@ -18,7 +19,7 @@ export async function setSession(token: string, expiresAt: string): Promise<void
     value: token,
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(process.env),
     path: "/",
     maxAge,
   });

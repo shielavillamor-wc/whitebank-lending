@@ -38,6 +38,8 @@ jobs:
       - run: pnpm test:ui
         env:
           E2E_DATABASE_URL: postgres://whitebank:whitebank@localhost:5432/whitebank_lending_e2e
+      # Reviewer stack (reviewer-docker design D4): a broken Dockerfile fails the PR.
+      - run: docker build -t whitebank-lending .
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

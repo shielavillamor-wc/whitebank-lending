@@ -1,3 +1,6 @@
+# Reviewer stack (reviewer-docker design D2): `docker compose up --build`, then open http://localhost:3000.
+# `pnpm db:up` starts only `db` for local development.
+# Only JWT_SECRET and POSTGRES_PORT come from the host; everything else is fixed here on purpose.
 services:
   db:
     image: postgres:16
@@ -5,7 +8,55 @@ services:
       POSTGRES_USER: whitebank
       POSTGRES_PASSWORD: whitebank
       POSTGRES_DB: whitebank_lending
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "whitebank", "-d", "whitebank_lending"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    image: whitebank-lending
+    depends_on:
+      db: { condition: service_healthy }
+    working_dir: /app/apps/api
+    environment:
+      # Empty unless the operator sets one; the command then generates a random secret for this start.
+      JWT_SECRET: ${JWT_SECRET:-}
+      DATABASE_URL: postgres://whitebank:whitebank@db:5432/whitebank_lending
+      DEMO_PASSWORD: whitebank-demo
+      API_PORT: "4000"
+      CORS_ORIGIN: http://localhost:3000
+    # $$ stops Compose from expanding these; the container's shell does.
+    command:
+      - sh
+      - -c
+      - |
+        if [ -z "$$JWT_SECRET" ]; then
+          export JWT_SECRET="$$(node -e 'process.stdout.write(require("crypto").randomBytes(32).toString("hex"))')"
+          echo "JWT_SECRET not set: generated a random one for this start (a restart signs everyone out)"
+        fi
+        node dist/database/cli.js run && node dist/database/cli.js seed && exec node dist/main.js
+    ports: ["127.0.0.1:4000:4000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      start_period: 30s
+      interval: 3s
+      retries: 40
+
+  web:
+    image: whitebank-lending
+    depends_on:
+      api: { condition: service_healthy }
+    working_dir: /app/apps/backoffice
+    environment:
+      API_URL: http://api:4000
+      # The stack serves plain http://localhost, where some browsers drop Secure cookies. Keep it on behind HTTPS.
+      COOKIE_SECURE: "false"
+      TRUSTED_PROXY_HOPS: "0"
+    command: ["node_modules/.bin/next", "start", "-p", "3000", "-H", "0.0.0.0"]
+    ports: ["127.0.0.1:3000:3000"]
+
 volumes:
   pgdata:
