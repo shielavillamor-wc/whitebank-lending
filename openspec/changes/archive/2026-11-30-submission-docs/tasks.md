@@ -14,7 +14,7 @@
 
 - [x] 3.1 Run the D4 checks: paths and test names exist, figures match, the PR numbers agree with `git log --merges`, `wc -w` of the AI evidence without its Mermaid block is at most 500, and the design notes print to 4–6 A4 body pages with the fixed print style, with the Mermaid diagrams parsing
 - [x] 3.2 Link both documents from the README's "For reviewers", and bring `docs/roadmap.md` up to date (every change merged, the submission checklist, open owner items). Verify that the links resolve
-- [ ] 3.3 Owner review, before the PR is opened: the owner reads both documents and confirms the author line, every "owner decision" statement, the tool disclosure, and the PRD `LND-*` IDs in the deferrals (the PRD is not in the repo). Verify by the owner's reply in the session
+- [x] 3.3 Owner review, before the PR is opened: the owner reads both documents and confirms the author line, every "owner decision" statement, the tool disclosure, and the PRD `LND-*` IDs in the deferrals (the PRD is not in the repo). Verify by the owner's reply in the session
 
 ## Workflow follow-up
 - Run `/spec-review` and `/wb-code-review` (docs consistency), archive (no spec deltas), and open the PR with the word and page counts.
