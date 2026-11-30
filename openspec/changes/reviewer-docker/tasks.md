@@ -8,7 +8,7 @@
 
 ## 2. CI and documentation
 
-- [ ] 2.1 Add a `docker build` step to CI. Verify that CI passes on the branch
+- [x] 2.1 Add a `docker build` step to CI. Verify that CI passes on the branch
 - [x] 2.2 Add the README "For reviewers" section (one command, URL, accounts, demo script link, reset, port clash, first-build time, cookie note, shared sign-in limit, shared dev volume) and update `.env.example`. Verify that `pnpm test` and `pnpm build` pass
 - [x] 2.3 Amend ADR 0001 for the reviewer-run Docker deployment (design D5). Verify that the amendment is dated and marked for owner sign-off
 
